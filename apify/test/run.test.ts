@@ -1,0 +1,268 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { actorNameFromEnv, download, metadata, readUrls, transcript } from '../src/actors.js';
+import type { Json } from '../src/importly.js';
+import { runActor } from '../src/run.js';
+
+type Reply = { status: number; body: Json };
+
+/** A fake Importly API: replies are taken in order per "METHOD path". */
+function fakeApi(replies: Record<string, Reply[]>) {
+	const calls: { method: string; path: string; body?: Json; auth?: string }[] = [];
+	const fetchImpl = (async (input: URL | string, init?: RequestInit) => {
+		const url = new URL(String(input));
+		const key = `${init?.method} ${url.pathname}`;
+		calls.push({
+			method: init?.method ?? 'GET',
+			path: url.pathname + url.search,
+			body: init?.body ? JSON.parse(String(init.body)) : undefined,
+			auth: (init?.headers as Record<string, string>)?.Authorization,
+		});
+		const queue = replies[key];
+		const reply = queue && queue.length > 1 ? queue.shift()! : queue?.[0];
+		if (!reply) throw new Error(`unexpected call ${key}`);
+		return new Response(JSON.stringify(reply.body), { status: reply.status });
+	}) as typeof fetch;
+	return { fetchImpl, calls };
+}
+
+function context(input: Json, fetchImpl: typeof fetch) {
+	const items: Json[] = [];
+	let clock = 0;
+	return {
+		items,
+		ctx: {
+			input,
+			pushItem: async (item: Json) => {
+				items.push(item);
+			},
+			setStatus: async () => {},
+			log: () => {},
+			clientOptions: {
+				fetch: fetchImpl,
+				sleep: async (ms: number) => {
+					clock += ms;
+				},
+				now: () => clock,
+			},
+		},
+	};
+}
+
+const queued = (jobId: string): Reply => ({
+	status: 200,
+	body: { success: true, data: { jobId, status: 'queued' } },
+});
+
+test('download: sends the options, polls, and pushes one item per link', async () => {
+	const api = fakeApi({
+		'POST /import': [queued('job-1')],
+		'GET /import/status': [
+			{ status: 200, body: { success: true, data: { jobId: 'job-1', status: 'running' } } },
+			{
+				status: 200,
+				body: {
+					success: true,
+					data: {
+						jobId: 'job-1',
+						status: 'completed',
+						completedAt: '2026-11-27T10:00:00.000Z',
+						result: {
+							mediaUrl: 'https://storage.example.com/a.mp3',
+							title: 'Me at the zoo',
+							filename: 'Me at the zoo.mp3',
+							fileSizeBytes: 120621,
+							costInDollars: 0.01,
+							totalCostInDollars: 0.01,
+						},
+					},
+				},
+			},
+		],
+	});
+	const { items, ctx } = context(
+		{
+			apiKey: 'imp_live_test',
+			urls: [' https://youtu.be/jNQXAC9IVRw ', 'https://youtu.be/jNQXAC9IVRw'],
+			mediaType: 'audio',
+			videoQuality: '1080p',
+			audioQuality: 'high',
+		},
+		api.fetchImpl,
+	);
+	const summary = await runActor(download, ctx);
+
+	assert.equal(summary.failMessage, undefined);
+	assert.deepEqual(summary, { total: 1, succeeded: 1, failed: 0 });
+	assert.deepEqual(api.calls[0].body, {
+		url: 'https://youtu.be/jNQXAC9IVRw',
+		includeVideo: false,
+		audioQuality: 'high',
+	});
+	assert.equal(api.calls[0].auth, 'Bearer imp_live_test');
+	assert.equal(api.calls[1].path, '/import/status?id=job-1');
+	assert.equal(items.length, 1);
+	assert.equal(items[0].status, 'completed');
+	assert.equal(items[0].mediaUrl, 'https://storage.example.com/a.mp3');
+	assert.equal(items[0].mediaUrlExpiresAt, '2026-12-04T10:00:00.000Z');
+});
+
+test('a bad API key stops the run with a clear message', async () => {
+	const api = fakeApi({
+		'POST /metadata': [
+			{
+				status: 401,
+				body: { success: false, error: 'Invalid API key', code: 'UNAUTHORIZED' },
+			},
+		],
+	});
+	const { items, ctx } = context(
+		{ apiKey: 'nope', urls: ['https://a.example/1', 'https://a.example/2'] },
+		api.fetchImpl,
+	);
+	const summary = await runActor(metadata, ctx);
+
+	assert.match(summary.failMessage ?? '', /rejected the API key/);
+	assert.match(summary.failMessage ?? '', /utm_source=apify/);
+	assert.equal(items.length, 0);
+});
+
+test('an empty balance stops the run', async () => {
+	const api = fakeApi({
+		'POST /transcribe': [
+			{
+				status: 402,
+				body: { success: false, error: 'Insufficient balance', code: 'INSUFFICIENT_BALANCE' },
+			},
+		],
+	});
+	const { ctx } = context({ apiKey: 'k', urls: ['https://a.example/1'] }, api.fetchImpl);
+	const summary = await runActor(transcript, ctx);
+	assert.match(summary.failMessage ?? '', /balance is too low/);
+});
+
+test('a failed job becomes a failed item, and other links still run', async () => {
+	const api = fakeApi({
+		'POST /transcribe': [queued('bad'), queued('good')],
+		'GET /transcribe/status': [
+			{
+				status: 200,
+				body: {
+					success: true,
+					data: {
+						jobId: 'bad',
+						status: 'failed',
+						message: 'Source video is unavailable.',
+						code: 'VIDEO_UNAVAILABLE',
+						documentationUrl: 'https://www.importly.io/docs/errors/media-unavailable',
+						retryable: false,
+					},
+				},
+			},
+			{
+				status: 200,
+				body: {
+					success: true,
+					data: {
+						jobId: 'good',
+						status: 'completed',
+						result: {
+							text: 'hello',
+							source: 'platform_captions',
+							captionKind: 'manual',
+							language: 'en',
+							duration: 19,
+							data: { segments: [{ start: 0, end: 1, text: 'hello' }] },
+							costInDollars: 0.003,
+						},
+					},
+				},
+			},
+		],
+	});
+	const { items, ctx } = context(
+		{
+			apiKey: 'k',
+			urls: [{ url: 'https://a.example/gone' }, 'not a link', 'https://a.example/ok'],
+			mode: 'captions',
+			language: 'en',
+			maxCostDollars: '$0.50',
+			maxConcurrency: 1,
+		},
+		api.fetchImpl,
+	);
+	const summary = await runActor(transcript, ctx);
+
+	assert.deepEqual(summary, { total: 3, succeeded: 1, failed: 2 });
+	assert.deepEqual(api.calls[0].body, {
+		url: 'https://a.example/gone',
+		mode: 'captions',
+		language: 'en',
+		maxCostDollars: 0.5,
+	});
+	assert.equal(items[0].errorCode, 'VIDEO_UNAVAILABLE');
+	assert.equal(items[0].jobId, 'bad');
+	assert.equal(items[0].retryable, false);
+	assert.equal(items[1].errorCode, 'INVALID_URL');
+	assert.equal(items[2].source, 'captions');
+	assert.deepEqual(items[2].segments, [{ start: 0, end: 1, text: 'hello' }]);
+});
+
+test('waits out a short rate limit, then gives up on a job that runs past the timeout', async () => {
+	const api = fakeApi({
+		'POST /metadata/basic': [
+			{ status: 429, body: { success: false, code: 'RATE_LIMITED', retryAfter: 5 } },
+			queued('slow'),
+		],
+		'GET /metadata/basic/status': [
+			{ status: 200, body: { success: true, data: { jobId: 'slow', status: 'running' } } },
+		],
+	});
+	const { items, ctx } = context(
+		{ apiKey: 'k', urls: ['https://a.example/1'], detail: 'basic', timeoutSecs: 30 },
+		api.fetchImpl,
+	);
+	const summary = await runActor(metadata, ctx);
+
+	assert.equal(api.calls.filter((c) => c.method === 'POST').length, 2);
+	assert.equal(items[0].errorCode, 'JOB_TIMEOUT');
+	assert.equal(items[0].jobId, 'slow');
+	assert.match(summary.failMessage ?? '', /All 1 links failed/);
+});
+
+test('metadata keeps the standard fields unless full detail is asked for', () => {
+	const final = {
+		jobId: 'm',
+		result: { title: 'T', duration: 19, formats: [{}], extractor_key: 'Youtube', view_count: 5 },
+	};
+	const standard = metadata.toItem('https://a.example', final, {});
+	assert.deepEqual(standard, {
+		url: 'https://a.example',
+		status: 'completed',
+		jobId: 'm',
+		title: 'T',
+		duration: 19,
+		view_count: 5,
+		platform: 'Youtube',
+	});
+	const full = metadata.toItem('https://a.example', final, { detail: 'full' });
+	assert.deepEqual(full.formats, [{}]);
+});
+
+test('no API key fails before any call', async () => {
+	const { ctx } = context({ urls: ['https://a.example'] }, (async () => {
+		throw new Error('no calls expected');
+	}) as typeof fetch);
+	const summary = await runActor(download, ctx);
+	assert.match(summary.failMessage ?? '', /Add your Importly API key/);
+});
+
+test('readUrls and actorNameFromEnv', () => {
+	assert.deepEqual(readUrls({ urls: ['a', { url: 'b' }, '', 'a'], url: 'c' }), ['a', 'b', 'c']);
+	assert.equal(
+		actorNameFromEnv({ ACTOR_PATH_IN_DOCKER_CONTEXT: 'actors/importly-transcript' }),
+		'importly-transcript',
+	);
+	assert.equal(actorNameFromEnv({ IMPORTLY_ACTOR: 'importly-metadata' }), 'importly-metadata');
+});

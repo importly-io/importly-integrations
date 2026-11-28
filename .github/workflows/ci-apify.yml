@@ -1,0 +1,24 @@
+name: Apify Actors CI
+
+on:
+  pull_request:
+    paths: ['apify/**', '.github/workflows/ci-apify.yml']
+  push:
+    branches: [main]
+    paths: ['apify/**', '.github/workflows/ci-apify.yml']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apify/package-lock.json
+      - run: npm ci
+      - run: npm test

@@ -1,0 +1,69 @@
+{
+	"actorSpecification": 1,
+	"name": "importly-transcript",
+	"title": "Importly Transcript",
+	"description": "Get the transcript of any video or audio link, with timestamped segments. Uses the captions when there are any and speech-to-text when there are none. YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites.",
+	"version": "0.1",
+	"buildTag": "latest",
+	"defaultMemoryMbytes": 256,
+	"minMemoryMbytes": 128,
+	"maxMemoryMbytes": 1024,
+	"dockerContextDir": "../../..",
+	"dockerfile": "../../../Dockerfile",
+	"readme": "../README.md",
+	"input": "./input_schema.json",
+	"storages": {
+		"dataset": {
+			"actorSpecification": 1,
+			"fields": {},
+			"views": {
+				"overview": {
+					"title": "Overview",
+					"transformation": {
+						"fields": [
+							"url",
+							"status",
+							"language",
+							"source",
+							"duration",
+							"text",
+							"costInDollars",
+							"error"
+						]
+					},
+					"display": {
+						"component": "table",
+						"properties": {
+							"url": {
+								"label": "Link"
+							},
+							"status": {
+								"label": "Status"
+							},
+							"language": {
+								"label": "Language"
+							},
+							"source": {
+								"label": "Source"
+							},
+							"duration": {
+								"label": "Duration (s)",
+								"format": "number"
+							},
+							"text": {
+								"label": "Text"
+							},
+							"costInDollars": {
+								"label": "Cost (USD)",
+								"format": "number"
+							},
+							"error": {
+								"label": "Error"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

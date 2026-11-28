@@ -1,0 +1,24 @@
+{
+	"name": "importly-apify-actors",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Importly Download, Importly Transcript and Importly Metadata Actors for the Apify Store.",
+	"license": "MIT",
+	"homepage": "https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors",
+	"type": "module",
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"start": "node dist/src/main.js",
+		"test": "tsc -p tsconfig.json && node --test dist/test/*.test.js"
+	},
+	"dependencies": {
+		"apify": "^3.8.0"
+	},
+	"devDependencies": {
+		"@types/node": "^22.20.7",
+		"typescript": "^5.9.3"
+	}
+}

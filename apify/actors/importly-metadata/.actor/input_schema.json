@@ -1,0 +1,65 @@
+{
+	"title": "Importly Metadata input",
+	"type": "object",
+	"schemaVersion": 1,
+	"properties": {
+		"urls": {
+			"title": "Links",
+			"type": "array",
+			"editor": "stringList",
+			"description": "Video or audio page links, one per line: YouTube, TikTok, X, Instagram, podcast episodes and 1,000+ other sites. You get one dataset item per link with its title, channel, duration, stats and thumbnail.",
+			"prefill": [
+				"https://www.youtube.com/watch?v=jNQXAC9IVRw"
+			]
+		},
+		"apiKey": {
+			"title": "Importly API key",
+			"type": "string",
+			"editor": "textfield",
+			"isSecret": true,
+			"description": "Your Importly API key (starts with imp_live_). No key yet? <a href=\"https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors\" target=\"_blank\">Sign up at importly.io</a>, free to try with no card required, then copy the key from <a href=\"https://www.importly.io/dashboard/api-key\" target=\"_blank\">the API key page</a>. Usage is billed to your Importly credits."
+		},
+		"detail": {
+			"title": "Detail",
+			"type": "string",
+			"editor": "select",
+			"enum": [
+				"basic",
+				"standard",
+				"full"
+			],
+			"enumTitles": [
+				"Basic: title, duration, thumbnail, live (fastest)",
+				"Standard: plus description, channel, upload date, views, likes, tags",
+				"Full: everything the source has, including every available format"
+			],
+			"default": "standard",
+			"sectionCaption": "Output",
+			"description": "How much to return per link. Each lookup costs $0.003."
+		},
+		"timeoutSecs": {
+			"title": "Timeout per link (seconds)",
+			"type": "integer",
+			"editor": "number",
+			"unit": "seconds",
+			"minimum": 10,
+			"maximum": 3600,
+			"default": 180,
+			"sectionCaption": "Run settings",
+			"description": "How long to wait for each link. A job that runs longer keeps going on Importly; the item gets its jobId so you can read the result later."
+		},
+		"maxConcurrency": {
+			"title": "Links at once",
+			"type": "integer",
+			"editor": "number",
+			"minimum": 1,
+			"maximum": 10,
+			"default": 3,
+			"description": "How many links to process in parallel."
+		}
+	},
+	"required": [
+		"urls",
+		"apiKey"
+	]
+}

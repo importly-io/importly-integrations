@@ -1,0 +1,135 @@
+{
+	"title": "Importly Download input",
+	"type": "object",
+	"schemaVersion": 1,
+	"properties": {
+		"urls": {
+			"title": "Links",
+			"type": "array",
+			"editor": "stringList",
+			"description": "Video or audio page links, one per line: YouTube, TikTok, X, Instagram, podcast episodes and 1,000+ other sites. You get one dataset item per link with a download link to the file.",
+			"prefill": [
+				"https://www.youtube.com/watch?v=jNQXAC9IVRw"
+			]
+		},
+		"apiKey": {
+			"title": "Importly API key",
+			"type": "string",
+			"editor": "textfield",
+			"isSecret": true,
+			"description": "Your Importly API key (starts with imp_live_). No key yet? <a href=\"https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors\" target=\"_blank\">Sign up at importly.io</a>, free to try with no card required, then copy the key from <a href=\"https://www.importly.io/dashboard/api-key\" target=\"_blank\">the API key page</a>. Usage is billed to your Importly credits."
+		},
+		"mediaType": {
+			"title": "What to download",
+			"type": "string",
+			"editor": "select",
+			"enum": [
+				"video",
+				"audio",
+				"videoOnly"
+			],
+			"enumTitles": [
+				"Video with audio",
+				"Audio only",
+				"Video without audio"
+			],
+			"default": "video",
+			"sectionCaption": "File",
+			"description": "Video with audio (MP4/WebM), audio only, or the video track alone."
+		},
+		"videoQuality": {
+			"title": "Video quality",
+			"type": "string",
+			"editor": "select",
+			"enum": [
+				"lowest",
+				"144p",
+				"240p",
+				"360p",
+				"480p",
+				"720p",
+				"1080p",
+				"1440p",
+				"2160p",
+				"best"
+			],
+			"default": "720p",
+			"description": "Highest resolution to download, on the shorter side of the frame. You get the best stream at or below it."
+		},
+		"audioQuality": {
+			"title": "Audio quality",
+			"type": "string",
+			"editor": "select",
+			"enum": [
+				"lowest",
+				"low",
+				"medium",
+				"high",
+				"best"
+			],
+			"enumTitles": [
+				"Lowest",
+				"Low (up to 64 kbps)",
+				"Medium (up to 128 kbps)",
+				"High (up to 192 kbps)",
+				"Best"
+			],
+			"default": "medium",
+			"description": "Highest audio bitrate to download."
+		},
+		"compatibleCodecs": {
+			"title": "Plays everywhere (H.264 / AAC)",
+			"type": "boolean",
+			"default": false,
+			"description": "Prefer H.264 video and AAC audio, which play in Safari, iOS, QuickTime and editors. Files are usually larger."
+		},
+		"includeTranscript": {
+			"title": "Also get the transcript",
+			"type": "boolean",
+			"default": false,
+			"description": "Add a timestamped transcript from the captions to each item. Billed like a transcript."
+		},
+		"transcriptLanguage": {
+			"title": "Transcript language",
+			"type": "string",
+			"editor": "textfield",
+			"description": "Two-letter language code for the transcript, e.g. en or es. English when empty."
+		},
+		"maxCostDollars": {
+			"title": "Max cost per link (USD)",
+			"type": "string",
+			"editor": "textfield",
+			"description": "Optional cap in dollars for each link, e.g. 0.50. A link that would cost more fails with MAX_COST_EXCEEDED before anything is downloaded."
+		},
+		"fitQualityToBalance": {
+			"title": "Lower the quality to fit my balance",
+			"type": "boolean",
+			"default": false,
+			"description": "When your balance doesn't cover the chosen quality, download at the highest quality it covers instead of failing."
+		},
+		"timeoutSecs": {
+			"title": "Timeout per link (seconds)",
+			"type": "integer",
+			"editor": "number",
+			"unit": "seconds",
+			"minimum": 10,
+			"maximum": 3600,
+			"default": 900,
+			"sectionCaption": "Run settings",
+			"description": "How long to wait for each link. A job that runs longer keeps going on Importly; the item gets its jobId so you can read the result later."
+		},
+		"maxConcurrency": {
+			"title": "Links at once",
+			"type": "integer",
+			"editor": "number",
+			"minimum": 1,
+			"maximum": 10,
+			"default": 3,
+			"description": "How many links to process in parallel."
+		}
+	},
+	"required": [
+		"urls",
+		"apiKey"
+	]
+}

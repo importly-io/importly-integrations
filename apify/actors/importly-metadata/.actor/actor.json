@@ -1,0 +1,74 @@
+{
+	"actorSpecification": 1,
+	"name": "importly-metadata",
+	"title": "Importly Metadata",
+	"description": "Get the title, channel, duration, upload date, views, likes, tags and thumbnail of any video or audio link without downloading it. YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites.",
+	"version": "0.1",
+	"buildTag": "latest",
+	"defaultMemoryMbytes": 256,
+	"minMemoryMbytes": 128,
+	"maxMemoryMbytes": 1024,
+	"dockerContextDir": "../../..",
+	"dockerfile": "../../../Dockerfile",
+	"readme": "../README.md",
+	"input": "./input_schema.json",
+	"storages": {
+		"dataset": {
+			"actorSpecification": 1,
+			"fields": {},
+			"views": {
+				"overview": {
+					"title": "Overview",
+					"transformation": {
+						"fields": [
+							"url",
+							"status",
+							"thumbnail",
+							"title",
+							"channel",
+							"duration",
+							"view_count",
+							"upload_date",
+							"error"
+						]
+					},
+					"display": {
+						"component": "table",
+						"properties": {
+							"url": {
+								"label": "Link"
+							},
+							"status": {
+								"label": "Status"
+							},
+							"thumbnail": {
+								"label": "Thumbnail",
+								"format": "image"
+							},
+							"title": {
+								"label": "Title"
+							},
+							"channel": {
+								"label": "Channel"
+							},
+							"duration": {
+								"label": "Duration (s)",
+								"format": "number"
+							},
+							"view_count": {
+								"label": "Views",
+								"format": "number"
+							},
+							"upload_date": {
+								"label": "Uploaded"
+							},
+							"error": {
+								"label": "Error"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

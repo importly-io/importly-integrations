@@ -1,0 +1,75 @@
+{
+	"actorSpecification": 1,
+	"name": "importly-download",
+	"title": "Importly Download",
+	"description": "Turn video and audio links into downloadable MP4, WebM or MP3 files. Works on YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites, from servers where downloads usually get blocked.",
+	"version": "0.1",
+	"buildTag": "latest",
+	"defaultMemoryMbytes": 256,
+	"minMemoryMbytes": 128,
+	"maxMemoryMbytes": 1024,
+	"dockerContextDir": "../../..",
+	"dockerfile": "../../../Dockerfile",
+	"readme": "../README.md",
+	"input": "./input_schema.json",
+	"storages": {
+		"dataset": {
+			"actorSpecification": 1,
+			"fields": {},
+			"views": {
+				"overview": {
+					"title": "Overview",
+					"transformation": {
+						"fields": [
+							"url",
+							"status",
+							"title",
+							"mediaUrl",
+							"filename",
+							"fileSizeBytes",
+							"duration",
+							"totalCostInDollars",
+							"error"
+						]
+					},
+					"display": {
+						"component": "table",
+						"properties": {
+							"url": {
+								"label": "Link"
+							},
+							"status": {
+								"label": "Status"
+							},
+							"title": {
+								"label": "Title"
+							},
+							"mediaUrl": {
+								"label": "File",
+								"format": "link"
+							},
+							"filename": {
+								"label": "Filename"
+							},
+							"fileSizeBytes": {
+								"label": "Size (bytes)",
+								"format": "number"
+							},
+							"duration": {
+								"label": "Duration (s)",
+								"format": "number"
+							},
+							"totalCostInDollars": {
+								"label": "Cost (USD)",
+								"format": "number"
+							},
+							"error": {
+								"label": "Error"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
