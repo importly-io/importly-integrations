@@ -196,7 +196,8 @@ function apiError(httpStatus: number, body: Json): ImportlyError {
 	const code = typeof body.code === 'string' ? body.code : `HTTP_${httpStatus}`;
 	const documentationUrl =
 		typeof body.documentationUrl === 'string' ? body.documentationUrl : undefined;
-	const apiMessage = typeof body.error === 'string' ? body.error : `Importly returned ${httpStatus}`;
+	const apiMessage =
+		typeof body.error === 'string' ? body.error : `Importly returned ${httpStatus}`;
 
 	if (httpStatus === 401) {
 		return new ImportlyError(
@@ -211,11 +212,14 @@ function apiError(httpStatus: number, body: Json): ImportlyError {
 		);
 	}
 	if (code === 'INVALID_URL') {
-		return new ImportlyError(`${apiMessage}. Use a full public link, e.g. https://www.youtube.com/watch?v=...`, {
-			code,
-			httpStatus,
-			documentationUrl,
-		});
+		return new ImportlyError(
+			`${apiMessage}. Use a full public link, e.g. https://www.youtube.com/watch?v=...`,
+			{
+				code,
+				httpStatus,
+				documentationUrl,
+			},
+		);
 	}
 	return new ImportlyError(apiMessage, { code, httpStatus, documentationUrl });
 }
@@ -236,7 +240,8 @@ function jobFailedError(jobId: string, status: Json): ImportlyError {
 	return new ImportlyError(message, {
 		code,
 		jobId,
-		documentationUrl: typeof status.documentationUrl === 'string' ? status.documentationUrl : undefined,
+		documentationUrl:
+			typeof status.documentationUrl === 'string' ? status.documentationUrl : undefined,
 		details,
 	});
 }

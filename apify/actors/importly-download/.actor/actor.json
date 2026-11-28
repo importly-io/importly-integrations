@@ -12,6 +12,18 @@
 	"dockerfile": "../../../Dockerfile",
 	"readme": "../README.md",
 	"input": "./input_schema.json",
+	"output": {
+		"actorOutputSchemaVersion": 1,
+		"title": "Importly Download output",
+		"properties": {
+			"results": {
+				"type": "string",
+				"title": "Results",
+				"description": "One item per link, in the order they finished.",
+				"template": "{{links.apiDefaultDatasetUrl}}/items"
+			}
+		}
+	},
 	"storages": {
 		"dataset": {
 			"actorSpecification": 1,

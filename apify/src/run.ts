@@ -45,7 +45,8 @@ export async function runActor(actor: ActorDefinition, context: RunContext): Pro
 			total: 0,
 			succeeded: 0,
 			failed: 0,
-			failMessage: 'Add at least one link in "Links", e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw',
+			failMessage:
+				'Add at least one link in "Links", e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw',
 		};
 	}
 
