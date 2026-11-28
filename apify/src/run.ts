@@ -21,32 +21,40 @@ export interface RunSummary {
 	total: number;
 	succeeded: number;
 	failed: number;
-	/** Set when the run must fail: no key, no links, a fatal API error, or every link failed. */
+	/** Set when the run must fail: no links, a fatal API error, or every link failed. */
 	failMessage?: string;
+	/** No API key: the run pushed one item explaining how to get one, and succeeds. */
+	apiKeyMissing?: boolean;
 }
 
 const MAX_CONCURRENCY = 10;
 
+/** The link prefilled in each Actor's input. */
+export const SAMPLE_URL = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
+
+export const API_KEY_REQUIRED_MESSAGE = `Add your Importly API key to run this Actor. Free to try, no card required: ${SIGNUP_URL} Then copy your key from https://www.importly.io/dashboard/api-key into "Importly API key".`;
+
 export async function runActor(actor: ActorDefinition, context: RunContext): Promise<RunSummary> {
 	const { input } = context;
 	const apiKey = String(input.apiKey ?? context.apiKeyFromEnv ?? '').trim();
+	const urls = readUrls(input);
+
+	// No key: explain how to get one in the dataset and finish successfully. A run
+	// with the default input (Apify's daily Store test) has no key and lands here.
 	if (!apiKey) {
-		return {
-			total: 0,
-			succeeded: 0,
-			failed: 0,
-			failMessage: `Add your Importly API key in "Importly API key". Get one at ${SIGNUP_URL} (free to try, no card required), then copy it from https://www.importly.io/dashboard/api-key.`,
-		};
+		const message = API_KEY_REQUIRED_MESSAGE;
+		context.log(message);
+		await context.pushItem({ url: urls[0] ?? SAMPLE_URL, status: 'api_key_required', message });
+		await context.setStatus(message);
+		return { total: 0, succeeded: 0, failed: 0, apiKeyMissing: true };
 	}
 
-	const urls = readUrls(input);
 	if (urls.length === 0) {
 		return {
 			total: 0,
 			succeeded: 0,
 			failed: 0,
-			failMessage:
-				'Add at least one link in "Links", e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw',
+			failMessage: `Add at least one link in "Links", e.g. ${SAMPLE_URL}`,
 		};
 	}
 

@@ -62,7 +62,7 @@ One dataset item per link. `mediaUrl` is a direct download link that stays valid
 }
 ```
 
-A link that can't be downloaded (removed, private, a live stream that hasn't ended) gets an item with `"status": "failed"`, an `errorCode` such as `VIDEO_UNAVAILABLE`, a plain-English `error` and a `documentationUrl`. The other links still run. A wrong API key or an empty balance stops the run with a message saying what to fix.
+A link that can't be downloaded (removed, private, a live stream that hasn't ended) gets an item with `"status": "failed"`, an `errorCode` such as `VIDEO_UNAVAILABLE`, a plain-English `error` and a `documentationUrl`. The other links still run. A wrong API key or an empty balance stops the run with a message saying what to fix. Run it without a key and you get one item with `"status": "api_key_required"` and a link to get one.
 
 ## Pricing
 

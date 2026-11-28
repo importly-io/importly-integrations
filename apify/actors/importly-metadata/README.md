@@ -65,7 +65,7 @@ One dataset item per link (`standard` detail):
 }
 ```
 
-Which fields exist depends on the site. A link that fails (removed, private, not a media page) gets an item with `"status": "failed"`, an `errorCode`, a plain-English `error` and a `documentationUrl`; the other links still run. A wrong API key or an empty balance stops the run with a message saying what to fix.
+Which fields exist depends on the site. A link that fails (removed, private, not a media page) gets an item with `"status": "failed"`, an `errorCode`, a plain-English `error` and a `documentationUrl`; the other links still run. A wrong API key or an empty balance stops the run with a message saying what to fix. Run it without a key and you get one item with `"status": "api_key_required"` and a link to get one.
 
 ## Pricing
 

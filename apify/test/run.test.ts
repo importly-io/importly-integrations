@@ -250,12 +250,29 @@ test('metadata keeps the standard fields unless full detail is asked for', () =>
 	assert.deepEqual(full.formats, [{}]);
 });
 
-test('no API key fails before any call', async () => {
-	const { ctx } = context({ urls: ['https://a.example'] }, (async () => {
+test('no API key: one item explaining how to get one, and the run succeeds', async () => {
+	const noCalls = (async () => {
 		throw new Error('no calls expected');
-	}) as typeof fetch);
-	const summary = await runActor(download, ctx);
-	assert.match(summary.failMessage ?? '', /Add your Importly API key/);
+	}) as typeof fetch;
+	for (const actor of [download, transcript, metadata]) {
+		// Empty input, as in Apify's daily test of the default input.
+		const empty = context({}, noCalls);
+		const summary = await runActor(actor, empty.ctx);
+		assert.equal(summary.failMessage, undefined);
+		assert.equal(summary.apiKeyMissing, true);
+		assert.equal(empty.items.length, 1);
+		assert.equal(empty.items[0].status, 'api_key_required');
+		assert.equal(empty.items[0].url, 'https://www.youtube.com/watch?v=jNQXAC9IVRw');
+		assert.match(String(empty.items[0].message), /Add your Importly API key/);
+		assert.match(String(empty.items[0].message), /no card required/);
+		assert.match(String(empty.items[0].message), /utm_source=apify/);
+	}
+	const withUrl = context({ urls: ['https://a.example/1', 'https://a.example/2'] }, noCalls);
+	await runActor(download, withUrl.ctx);
+	assert.deepEqual(
+		withUrl.items.map((item) => item.url),
+		['https://a.example/1'],
+	);
 });
 
 test('readUrls and actorNameFromEnv', () => {

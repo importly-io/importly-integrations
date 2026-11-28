@@ -28,6 +28,8 @@ if (!actor) {
 
 	if (summary.failMessage) {
 		await Actor.fail(summary.failMessage);
+	} else if (summary.apiKeyMissing) {
+		await Actor.exit('Add your Importly API key to run this Actor (see the dataset item).');
 	} else {
 		await Actor.exit(
 			`Done: ${summary.succeeded} of ${summary.total} links succeeded` +

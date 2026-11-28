@@ -10,6 +10,9 @@
 			"description": "Video or audio page links, one per line: YouTube, TikTok, X, Instagram, podcast episodes and 1,000+ other sites. You get one dataset item per link with the transcript text and timestamped segments.",
 			"prefill": [
 				"https://www.youtube.com/watch?v=jNQXAC9IVRw"
+			],
+			"default": [
+				"https://www.youtube.com/watch?v=jNQXAC9IVRw"
 			]
 		},
 		"apiKey": {
@@ -17,7 +20,7 @@
 			"type": "string",
 			"editor": "textfield",
 			"isSecret": true,
-			"description": "Your Importly API key (starts with imp_live_). No key yet? <a href=\"https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors\" target=\"_blank\">Sign up at importly.io</a>, free to try with no card required, then copy the key from <a href=\"https://www.importly.io/dashboard/api-key\" target=\"_blank\">the API key page</a>. Usage is billed to your Importly credits."
+			"description": "Your Importly API key (starts with imp_live_), needed to run. No key yet? <a href=\"https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors\" target=\"_blank\">Sign up at importly.io</a>, free to try with no card required, then copy the key from <a href=\"https://www.importly.io/dashboard/api-key\" target=\"_blank\">the API key page</a>. Usage is billed to your Importly credits."
 		},
 		"mode": {
 			"title": "Transcript source",
@@ -75,9 +78,5 @@
 			"default": 3,
 			"description": "How many links to process in parallel."
 		}
-	},
-	"required": [
-		"urls",
-		"apiKey"
-	]
+	}
 }
