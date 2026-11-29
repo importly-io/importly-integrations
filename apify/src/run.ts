@@ -4,7 +4,7 @@
  * `status: "failed"` and the reason; a bad key or empty balance stops the run.
  */
 import type { ActorDefinition } from './actors.js';
-import { isHttpUrl, readUrls } from './actors.js';
+import { inConsoleTerms, isHttpUrl, readUrls } from './actors.js';
 import type { Json } from './importly.js';
 import { ImportlyClient, ImportlyError, SIGNUP_URL } from './importly.js';
 
@@ -100,9 +100,10 @@ export async function runActor(actor: ActorDefinition, context: RunContext): Pro
 				return;
 			}
 			failed++;
-			firstError ??= `${url}: ${importlyError.message}`;
-			context.log(`Failed: ${url} (${importlyError.code}) ${importlyError.message}`);
-			await context.pushItem(errorItem(url, importlyError));
+			const item = errorItem(url, importlyError);
+			firstError ??= `${url}: ${item.error}`;
+			context.log(`Failed: ${url} (${importlyError.code}) ${item.error}`);
+			await context.pushItem(item);
 		}
 	};
 
@@ -131,7 +132,7 @@ function errorItem(url: string, error: ImportlyError): Json {
 		url,
 		status: 'failed',
 		errorCode: error.code,
-		error: error.message,
+		error: inConsoleTerms(error.code, error.message, error.details),
 	};
 	if (error.jobId) item.jobId = error.jobId;
 	if (error.documentationUrl) item.documentationUrl = error.documentationUrl;

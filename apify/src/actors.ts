@@ -228,3 +228,33 @@ export function actorNameFromEnv(env: NodeJS.ProcessEnv): string | undefined {
 	if (!path) return undefined;
 	return path.replace(/\/+$/, '').split('/').pop();
 }
+
+/**
+ * API error messages name REST parameters (`includeVideo: false`,
+ * `"provider": "importly"`); an Actor user sets fields in the input form, so
+ * say those instead.
+ */
+const CONSOLE_TERMS: [RegExp, string][] = [
+	[/set includeVideo: false for audio only/g, 'pick "Audio only" in "What to download"'],
+	[/set includeVideo: false/g, 'pick "Audio only" in "What to download"'],
+	[/drop includeTranscript/g, 'turn off "Also get the transcript"'],
+	[/set videoQuality to/g, 'set "Video quality" to'],
+	[/\bvideoQuality\b/g, '"Video quality"'],
+	[/\bfitQualityToBalance\b/g, '"Lower the quality to fit my balance"'],
+	[/your maxCostDollars/g, 'your "Max cost per link"'],
+	[/\bmaxCostDollars\b/g, '"Max cost per link"'],
+];
+
+export function inConsoleTerms(code: string, message: string, details: Json = {}): string {
+	if (code === 'TRANSCRIPTION_PROVIDER_REQUIRED') {
+		const quote = (details.quote ?? {}) as Json;
+		const cost =
+			typeof quote.estimatedCostDollars === 'number'
+				? ` (about $${quote.estimatedCostDollars} for this one)`
+				: '';
+		return `This video has no captions. Set "Transcript source" to "Captions, or speech-to-text when there are none" to transcribe it with speech-to-text${cost}.`;
+	}
+	let text = message;
+	for (const [pattern, replacement] of CONSOLE_TERMS) text = text.replace(pattern, replacement);
+	return text;
+}

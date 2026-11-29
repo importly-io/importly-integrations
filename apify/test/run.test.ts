@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { actorNameFromEnv, download, metadata, readUrls, transcript } from '../src/actors.js';
+import {
+	actorNameFromEnv,
+	download,
+	inConsoleTerms,
+	metadata,
+	readUrls,
+	transcript,
+} from '../src/actors.js';
 import type { Json } from '../src/importly.js';
 import { runActor } from '../src/run.js';
 
@@ -303,4 +310,51 @@ test('readUrls and actorNameFromEnv', () => {
 		'importly-transcript',
 	);
 	assert.equal(actorNameFromEnv({ IMPORTLY_ACTOR: 'importly-metadata' }), 'importly-metadata');
+});
+
+test('error messages name the input fields, not REST parameters', async () => {
+	const api = fakeApi({
+		'POST /transcribe': [queued('t')],
+		'GET /transcribe/status': [
+			{
+				status: 200,
+				body: {
+					success: true,
+					data: {
+						jobId: 't',
+						status: 'failed',
+						code: 'TRANSCRIPTION_PROVIDER_REQUIRED',
+						message:
+							'This video has no captions. Add "provider": "importly" to transcribe it with AI speech-to-text.',
+						quote: { provider: 'importly', estimatedMinutes: 1, estimatedCostDollars: 0.01 },
+					},
+				},
+			},
+		],
+	});
+	const { items, ctx } = context(
+		{ apiKey: 'k', urls: ['https://a.example/1'], mode: 'captions' },
+		api.fetchImpl,
+	);
+	const summary = await runActor(transcript, ctx);
+	assert.equal(
+		items[0].error,
+		'This video has no captions. Set "Transcript source" to "Captions, or speech-to-text when there are none" to transcribe it with speech-to-text (about $0.01 for this one).',
+	);
+	assert.doesNotMatch(summary.failMessage ?? '', /provider/);
+
+	assert.equal(
+		inConsoleTerms(
+			'MAX_COST_EXCEEDED',
+			"This import would cost about $0.044, more than your maxCostDollars of $0.01, so it wasn't downloaded. Charged $0.003 for the price check. Lower videoQuality, set includeVideo: false for audio only, drop includeTranscript, or raise maxCostDollars.",
+		),
+		'This import would cost about $0.044, more than your "Max cost per link" of $0.01, so it wasn\'t downloaded. Charged $0.003 for the price check. Lower "Video quality", pick "Audio only" in "What to download", turn off "Also get the transcript", or raise "Max cost per link".',
+	);
+	assert.equal(
+		inConsoleTerms(
+			'INSUFFICIENT_BALANCE',
+			'Insufficient balance for estimated cost: this import needs about $0.40 and your balance is $0.10. At 360p it would cost about $0.08: set videoQuality to "360p", or add credits.',
+		),
+		'Insufficient balance for estimated cost: this import needs about $0.40 and your balance is $0.10. At 360p it would cost about $0.08: set "Video quality" to "360p", or add credits.',
+	);
 });
