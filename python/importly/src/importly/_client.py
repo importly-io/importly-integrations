@@ -128,7 +128,7 @@ class Importly:
                 return result_or_raise(status)
             if time.monotonic() + poll_interval > deadline:
                 raise JobTimeoutError(
-                    f"{job_type} job {job_id} still {status.status} after {timeout:.0f}s. "
+                    f"{job_type} job {job_id} still {status.status} after {timeout:g}s. "
                     "It may still finish: poll get_job() later or use a webhook.",
                     job_id=job_id,
                     job_type=job_type,
@@ -299,7 +299,7 @@ class AsyncImportly:
                 return result_or_raise(status)
             if time.monotonic() + poll_interval > deadline:
                 raise JobTimeoutError(
-                    f"{job_type} job {job_id} still {status.status} after {timeout:.0f}s. "
+                    f"{job_type} job {job_id} still {status.status} after {timeout:g}s. "
                     "It may still finish: poll get_job() later or use a webhook.",
                     job_id=job_id,
                     job_type=job_type,

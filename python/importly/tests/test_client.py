@@ -308,3 +308,21 @@ def test_import_accepts_compatible_codecs_and_fit_quality_to_balance():
     api = FakeAPI().on("POST", "/import", ok({"jobId": JOB, "status": "queued", "message": "q"}))
     make(api).start_import(URL, video_quality="1080p", compatible_codecs=True, fit_quality_to_balance=True)
     assert api.json_body(0) == {"url": URL, "videoQuality": "1080p", "compatibleCodecs": True, "fitQualityToBalance": True}
+
+
+def test_job_failed_error_exposes_retryable_and_retry_after():
+    api = (
+        FakeAPI()
+        .on("POST", "/metadata/basic", ok({"jobId": "b1", "status": "queued"}))
+        .on("GET", "/metadata/basic/status", ok({"jobId": "b1", "status": "failed", "code": "SOURCE_RATE_LIMITED", "message": "try later", "retryable": True, "retryAfterSeconds": 600}))
+    )
+    with pytest.raises(JobFailedError) as info:
+        make(api).basic_metadata(URL)
+    assert info.value.retryable is True
+    assert info.value.retry_after_seconds == 600.0
+
+
+def test_timeout_message_shows_fractional_timeout():
+    api = FakeAPI().on("GET", "/transcribe/status", ok({"jobId": JOB, "status": "running"}))
+    with pytest.raises(JobTimeoutError, match=r"after 0\.5s"):
+        make(api).wait_for_transcription(JOB, timeout=0.5, poll_interval=1)

@@ -133,6 +133,18 @@ class JobFailedError(ImportlyError):
         self.job_type = job_type
         self.raw: Dict[str, Any] = dict(raw or {})
 
+    @property
+    def retryable(self) -> Optional[bool]:
+        """Whether sending the same request again can succeed (``None`` when the API didn't say)."""
+        value = self.raw.get("retryable")
+        return value if isinstance(value, bool) else None
+
+    @property
+    def retry_after_seconds(self) -> Optional[float]:
+        """How long to wait before retrying, when the API knows."""
+        value = self.raw.get("retryAfterSeconds")
+        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
 
 class TranscriptionProviderRequiredError(JobFailedError):
     """The media has no captions and no speech-to-text provider was set.
