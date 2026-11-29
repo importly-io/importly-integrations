@@ -86,6 +86,35 @@ def test_bad_start_skipped_with_continue():
     assert [d.metadata["url"] for d in docs] == [URL]
 
 
+def test_lazy_load_data_yields_documents():
+    docs = ImportlyReader(transcript_format="segments", client=sync_client(fake_api())).lazy_load_data([URL])
+    assert not isinstance(docs, list)
+    assert [d.metadata["url"] for d in docs] == [URL] * 4
+
+
+def test_mode_is_sent_only_when_set():
+    api = fake_api()
+    ImportlyReader(mode="auto", max_cost_dollars=0.1, include_metadata=False, client=sync_client(api)).load_data([URL])
+    assert api.json_body(0) == {"url": URL, "mode": "auto", "maxCostDollars": 0.1}
+    api = fake_api()
+    ImportlyReader(include_metadata=False, client=sync_client(api)).load_data([URL])
+    assert api.json_body(0) == {"url": URL}
+
+
+def test_empty_transcript_is_skipped_with_a_warning(caplog):
+    api = fake_api()
+    silent = {**TRANSCRIPT_RESULT, "text": " ", "data": {"segments": []}}
+    api.routes[("GET", "/transcribe/status")] = [ok({"jobId": "t1", "status": "completed", "result": silent})]
+    with caplog.at_level("WARNING"):
+        assert ImportlyReader(include_metadata=False, client=sync_client(api)).load_data([URL]) == []
+    assert "No speech found" in caplog.text
+
+
+async def test_alazy_load_data_is_async():
+    docs = await ImportlyReader(async_client=async_client(fake_api())).alazy_load_data([URL])
+    assert [d.id_ for d in docs] == [f"{URL}#transcript"]
+
+
 async def test_aload_data_keeps_order():
     docs = await ImportlyReader(transcript_format="segments", async_client=async_client(fake_api())).aload_data([URL, URL2])
     assert [d.metadata["url"] for d in docs] == [URL] * 4 + [URL2] * 4

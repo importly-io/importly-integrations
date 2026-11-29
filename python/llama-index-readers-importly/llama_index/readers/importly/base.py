@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Literal, Optional, Tuple
 
 from llama_index.core.bridge.pydantic import Field, PrivateAttr
 from llama_index.core.readers.base import BasePydanticReader
@@ -23,6 +23,7 @@ from importly import (
 logger = logging.getLogger(__name__)
 
 TranscriptFormat = Literal["text", "chunks", "segments"]
+TranscribeMode = Literal["auto", "captions", "ai"]
 
 # Kept out of the text the LLM and the embedding model see; still on the node.
 _HIDDEN_KEYS = ["job_id", "thumbnail", "transcript_source", "chunk_index", "start_seconds", "end_seconds"]
@@ -50,8 +51,11 @@ class ImportlyReader(BasePydanticReader):
             (one per ~``chunk_size_seconds`` window) or ``"segments"``.
         chunk_size_seconds: Window length for ``"chunks"``.
         language: Two-letter language code, e.g. ``"es"``.
-        provider: ``"importly"`` turns on speech-to-text for media without
-            captions (billed per minute). Default: captions only.
+        mode: ``"auto"`` uses captions and falls back to speech-to-text (billed
+            per minute) only for media without them; ``"captions"`` never runs
+            speech-to-text; ``"ai"`` always does. Default: captions only.
+        provider: Speech-to-text provider. Without ``mode``, setting it runs
+            speech-to-text on every link, even ones with captions.
         max_cost_dollars: Cap per link for speech-to-text.
         include_metadata: Also fetch title, duration and thumbnail.
         continue_on_failure: Log and skip links that fail instead of raising.
@@ -65,6 +69,7 @@ class ImportlyReader(BasePydanticReader):
     transcript_format: TranscriptFormat = "text"
     chunk_size_seconds: float = Field(default=120, gt=0)
     language: Optional[str] = None
+    mode: Optional[TranscribeMode] = None
     provider: Optional[str] = None
     max_cost_dollars: Optional[float] = None
     include_metadata: bool = True
@@ -94,7 +99,10 @@ class ImportlyReader(BasePydanticReader):
     # -- shared -------------------------------------------------------------
 
     def _transcribe_options(self) -> Dict[str, Any]:
-        return {"language": self.language, "provider": self.provider, "max_cost_dollars": self.max_cost_dollars}
+        options: Dict[str, Any] = {"language": self.language, "provider": self.provider, "max_cost_dollars": self.max_cost_dollars}
+        if self.mode is not None:  # only sent when set, so older importly SDKs keep working without it
+            options["mode"] = self.mode
+        return options
 
     def _documents(self, url: str, job_id: str, transcript: Transcript, basic: Optional[BasicMetadata]) -> List[Document]:
         base: Dict[str, Any] = {
@@ -111,6 +119,9 @@ class ImportlyReader(BasePydanticReader):
                 base["duration"] = basic.duration
         base = {k: v for k, v in base.items() if v is not None}
 
+        if not transcript.text.strip():
+            logger.warning("No speech found in %s (job %s): no Document returned", url, job_id)
+            return []
         if self.transcript_format == "text":
             return [self._document(f"{url}#transcript", transcript.text, base)]
         if self.transcript_format == "segments":
@@ -152,8 +163,8 @@ class ImportlyReader(BasePydanticReader):
 
     # -- sync -------------------------------------------------------------
 
-    def load_data(self, urls: List[str], **load_kwargs: Any) -> List[Document]:
-        """Load transcripts for ``urls``. Every link's jobs start before any wait."""
+    def lazy_load_data(self, urls: List[str], **load_kwargs: Any) -> Iterator[Document]:
+        """Yield Documents link by link. Every link's jobs start before the first wait."""
         if isinstance(urls, str):
             urls = [urls]
         client = self._client or Importly(self.api_key, base_url=self.base_url)
@@ -167,18 +178,20 @@ class ImportlyReader(BasePydanticReader):
                     continue
                 started.append((url, job, self._start_basic(client, url)))
 
-            documents: List[Document] = []
             for url, job, meta_job in started:
                 try:
                     transcript = client.wait_for_transcription(job.job_id, timeout=self.timeout, poll_interval=self.poll_interval)
                 except ImportlyError as error:
                     self._handle_failure(url, error)
                     continue
-                documents.extend(self._documents(url, job.job_id, transcript, self._wait_basic(client, url, meta_job)))
-            return documents
+                yield from self._documents(url, job.job_id, transcript, self._wait_basic(client, url, meta_job))
         finally:
             if self._client is None:
                 client.close()
+
+    def load_data(self, urls: List[str], **load_kwargs: Any) -> List[Document]:
+        """Load transcripts for ``urls``. Every link's jobs start before any wait."""
+        return list(self.lazy_load_data(urls, **load_kwargs))
 
     def _start_basic(self, client: Importly, url: str) -> Optional[QueuedJob]:
         if not self.include_metadata:
@@ -212,6 +225,10 @@ class ImportlyReader(BasePydanticReader):
         finally:
             if self._async_client is None:
                 await client.aclose()
+
+    async def alazy_load_data(self, urls: List[str], **load_kwargs: Any) -> List[Document]:
+        """Same as ``aload_data`` (the base class would run the sync reader in a thread)."""
+        return await self.aload_data(urls, **load_kwargs)
 
     async def _aload_one(self, client: AsyncImportly, semaphore: asyncio.Semaphore, url: str) -> List[Document]:
         async with semaphore:
