@@ -19,10 +19,11 @@ from langchain_importly import ImportlyLoader
 loader = ImportlyLoader(
     [
         "https://www.youtube.com/watch?v=jNQXAC9IVRw",
-        "https://www.tiktok.com/@scout2015/video/6718335390845095173",
+        "https://vimeo.com/76979871",
     ],
     transcript_format="chunks",   # "text" (default), "chunks" or "segments"
     chunk_size_seconds=60,
+    mode="auto",                  # captions, or speech-to-text for links without them
 )
 docs = loader.load()             # or: await loader.aload(), loader.lazy_load()
 
@@ -42,14 +43,15 @@ Then split, embed and store them like any other documents. With `"chunks"`, ever
 | `transcript_format` | `"text"` | One Document per link, per ~`chunk_size_seconds` window, or per caption segment |
 | `chunk_size_seconds` | `120` | Window length for `"chunks"` (segments are never split) |
 | `language` | captions' default | Two-letter code, e.g. `"es"` |
-| `provider` | `None` | `"importly"` turns on speech-to-text for media without captions (billed per minute) |
+| `mode` | `None` (captions only) | `"auto"`: captions, or speech-to-text (billed per minute) for links without them. `"captions"`: never speech-to-text. `"ai"`: always speech-to-text |
+| `provider` | `None` | Speech-to-text provider; `"importly"` is built in. Without `mode`, setting it transcribes every link, even ones with captions |
 | `max_cost_dollars` | `None` | Cap per link for speech-to-text |
 | `include_metadata` | `True` | Adds `title` and `thumbnail` (one extra $0.003 call per link) |
 | `continue_on_failure` | `False` | Log and skip links that fail (private, removed, no captions) instead of raising |
-| `max_concurrency` | `4` | Links processed at once in `aload` / `alazy_load` |
+| `max_concurrency` | `4` | Links in flight at once, in `load` / `lazy_load` and `aload` / `alazy_load` |
 | `api_key` | `IMPORTLY_API_KEY` | |
 
-By default transcripts come from the media's captions ($0.003 per link). For media without captions, the loader raises `importly.TranscriptionProviderRequiredError` with a price quote; set `provider="importly"` to transcribe the audio instead.
+By default transcripts come from the media's captions ($0.003 per link). For media without captions, the loader raises `importly.TranscriptionProviderRequiredError` with a price quote; set `mode="auto"` to transcribe the audio of those links instead ($0.01 per minute), and `max_cost_dollars` to cap each one. Media with no speech at all (a music-only clip) gives no Documents and logs a warning.
 
 Need the file or full metadata too? The same key works with the [`importly`](https://pypi.org/project/importly/) SDK: `Importly().import_media(url)` returns a download link.
 
