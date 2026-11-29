@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import deque
 from typing import (
     Any,
     AsyncIterator,
@@ -33,6 +34,7 @@ from importly import (
 logger = logging.getLogger(__name__)
 
 TranscriptFormat = Literal["text", "chunks", "segments"]
+TranscriptMode = Literal["auto", "captions", "ai"]
 
 
 class ImportlyLoader(BaseLoader):
@@ -82,14 +84,20 @@ class ImportlyLoader(BaseLoader):
         chunk_size_seconds: Window length for ``"chunks"``.
         language: Two-letter language code, e.g. ``"es"``. Picks the caption
             track, or is sent to speech-to-text.
-        provider: Set to ``"importly"`` to use built-in speech-to-text for media
-            without captions (billed per minute). Default: captions only.
+        mode: Where transcripts come from. ``"auto"``: the captions, or built-in
+            speech-to-text (billed per minute) when a link has none. ``"captions"``:
+            captions only. ``"ai"``: always speech-to-text. Default: captions only,
+            or speech-to-text for every link when ``provider`` is set.
+        provider: Speech-to-text provider (``"importly"`` is built in). Without
+            ``mode``, setting it skips captions and transcribes every link.
         max_cost_dollars: Cap per link for speech-to-text.
         include_metadata: Also fetch title, duration and thumbnail (one basic
             metadata call per link).
         continue_on_failure: Log and skip links that fail instead of raising.
         timeout: Seconds to wait for each link.
-        max_concurrency: Links processed at once by ``alazy_load``.
+        max_concurrency: Links in flight at once: ``lazy_load`` starts jobs for
+            at most this many links ahead of the one it is yielding, and
+            ``alazy_load`` processes this many at a time.
     """
 
     def __init__(
@@ -100,6 +108,7 @@ class ImportlyLoader(BaseLoader):
         transcript_format: TranscriptFormat = "text",
         chunk_size_seconds: float = 120,
         language: Optional[str] = None,
+        mode: Optional[TranscriptMode] = None,
         provider: Optional[str] = None,
         max_cost_dollars: Optional[float] = None,
         include_metadata: bool = True,
@@ -113,6 +122,8 @@ class ImportlyLoader(BaseLoader):
     ) -> None:
         if transcript_format not in ("text", "chunks", "segments"):
             raise ValueError("transcript_format must be 'text', 'chunks' or 'segments'")
+        if mode not in (None, "auto", "captions", "ai"):
+            raise ValueError("mode must be 'auto', 'captions' or 'ai'")
         if chunk_size_seconds <= 0:
             raise ValueError("chunk_size_seconds must be positive")
         self.urls: List[str] = [urls] if isinstance(urls, str) else list(urls)
@@ -121,6 +132,7 @@ class ImportlyLoader(BaseLoader):
         self.transcript_format = transcript_format
         self.chunk_size_seconds = chunk_size_seconds
         self.language = language
+        self.mode = mode
         self.provider = provider
         self.max_cost_dollars = max_cost_dollars
         self.include_metadata = include_metadata
@@ -134,9 +146,12 @@ class ImportlyLoader(BaseLoader):
     # -- shared -------------------------------------------------------------
 
     def _transcribe_options(self) -> Dict[str, Any]:
-        return {"language": self.language, "provider": self.provider, "max_cost_dollars": self.max_cost_dollars}
+        return {"mode": self.mode, "language": self.language, "provider": self.provider, "max_cost_dollars": self.max_cost_dollars}
 
     def _documents(self, url: str, job_id: str, transcript: Transcript, basic: Optional[BasicMetadata]) -> List[Document]:
+        if not transcript.text.strip():
+            logger.warning("No speech found in %s (job %s): no Documents for this link", url, job_id)
+            return []
         base: Dict[str, Any] = {
             "source": url,
             "url": url,
@@ -184,20 +199,25 @@ class ImportlyLoader(BaseLoader):
     # -- sync -------------------------------------------------------------
 
     def lazy_load(self) -> Iterator[Document]:
-        """Start every link's jobs first, then yield each link's Documents in order."""
+        """Keep jobs running for up to ``max_concurrency`` links; yield each link's Documents in order."""
         client = self._client or Importly(self.api_key, base_url=self.base_url)
         try:
-            started: List[Tuple[str, QueuedJob, Optional[QueuedJob]]] = []
-            for url in self.urls:
-                try:
-                    job = client.start_transcription(url, **self._transcribe_options())
-                except ImportlyError as error:
-                    self._handle_failure(url, error)
-                    continue
-                meta_job = self._start_basic(client, url)
-                started.append((url, job, meta_job))
-
-            for url, job, meta_job in started:
+            started: "deque[Tuple[str, QueuedJob, Optional[QueuedJob]]]" = deque()
+            pending = iter(self.urls)
+            while True:
+                while len(started) < self.max_concurrency:
+                    url = next(pending, None)
+                    if url is None:
+                        break
+                    try:
+                        job = client.start_transcription(url, **self._transcribe_options())
+                    except ImportlyError as error:
+                        self._handle_failure(url, error)
+                        continue
+                    started.append((url, job, self._start_basic(client, url)))
+                if not started:
+                    return
+                url, job, meta_job = started.popleft()
                 try:
                     transcript = client.wait_for_transcription(job.job_id, timeout=self.timeout, poll_interval=self.poll_interval)
                 except ImportlyError as error:

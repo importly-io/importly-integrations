@@ -137,3 +137,35 @@ async def test_async_continue_on_failure():
     loader = ImportlyLoader(["bad", URL], continue_on_failure=True, max_concurrency=1, async_client=async_client(api))
     docs = [d async for d in loader.alazy_load()]
     assert len(docs) == 1
+
+
+def test_mode_is_sent():
+    api = fake_api()
+    ImportlyLoader(URL, mode="auto", max_cost_dollars=0.5, include_metadata=False, client=sync_client(api)).load()
+    assert api.json_body(0) == {"url": URL, "mode": "auto", "maxCostDollars": 0.5}
+
+
+def test_bad_mode():
+    with pytest.raises(ValueError):
+        ImportlyLoader(URL, mode="whisper", client=sync_client(FakeAPI()))  # type: ignore[arg-type]
+
+
+def test_lazy_load_starts_at_most_max_concurrency_links_ahead():
+    api = fake_api()
+    api.routes[("GET", "/transcribe/status")] = [ok({"jobId": "t1", "status": "completed", "result": TRANSCRIPT_RESULT})] * 3
+    loader = ImportlyLoader([URL, URL2, URL], max_concurrency=1, include_metadata=False, client=sync_client(api))
+    it = loader.lazy_load()
+    next(it)
+    assert [r.method for r in api.requests] == ["POST", "GET"]
+    list(it)
+    assert [r.method for r in api.requests] == ["POST", "GET", "POST", "GET", "POST", "GET"]
+
+
+@pytest.mark.parametrize("transcript_format", ["text", "chunks", "segments"])
+def test_media_without_speech_gives_no_documents_and_a_warning(caplog, transcript_format):
+    silent = {**TRANSCRIPT_RESULT, "text": "", "data": {"segments": []}}
+    api = fake_api(transcribe_status=[ok({"jobId": "t1", "status": "completed", "result": silent})])
+    with caplog.at_level(logging.WARNING):
+        docs = ImportlyLoader(URL, transcript_format=transcript_format, include_metadata=False, client=sync_client(api)).load()
+    assert docs == []
+    assert "No speech found" in caplog.text
