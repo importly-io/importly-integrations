@@ -9,7 +9,8 @@ const waitOptions = (defaultTimeout: number): INodeProperties[] => [
 		type: 'number',
 		typeOptions: { minValue: 1 },
 		default: 5,
-		description: 'How often to check the job while waiting for it to finish',
+		description:
+			'How often to check the job while waiting for it to finish. The first checks come sooner, after 1, 2 and 4 seconds.',
 	},
 	{
 		displayName: 'Timeout (Seconds)',

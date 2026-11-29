@@ -500,3 +500,28 @@ test('a failed job says which node option fixes it', async () => {
 		return true;
 	});
 });
+
+test('checks a job again after a second, not after the full poll interval', async () => {
+	let polls = 0;
+	const ctx = makeContext({
+		params: {
+			resource: 'metadata',
+			operation: 'getBasic',
+			url: 'https://youtu.be/x',
+			waitForCompletion: true,
+			options: { pollInterval: 5, timeout: 60 },
+		},
+		api: (method) => {
+			if (method === 'POST') return ok({ jobId: 'job-p', status: 'queued' });
+			polls++;
+			return polls < 2
+				? ok({ jobId: 'job-p', status: 'running' })
+				: ok({ jobId: 'job-p', status: 'completed', result: { title: 'T' } });
+		},
+	});
+	const started = Date.now();
+	const [output] = await run(ctx);
+	const elapsed = Date.now() - started;
+	assert.equal(output[0].json.title, 'T');
+	assert.ok(elapsed >= 900 && elapsed < 3000, `finished after ${elapsed} ms`);
+});

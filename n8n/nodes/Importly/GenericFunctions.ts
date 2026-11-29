@@ -147,6 +147,10 @@ export async function waitForJob(
 	const deadline = Date.now() + timeoutSeconds * 1000;
 	const cancelSignal = this.getExecutionCancelSignal?.();
 
+	// Most metadata and caption jobs finish in a second or two, so check after 1, 2 and 4
+	// seconds before settling on the poll interval.
+	let attempt = 0;
+
 	while (true) {
 		if (cancelSignal?.aborted) {
 			throw new NodeOperationError(this.getNode(), 'The execution was cancelled', { itemIndex });
@@ -179,7 +183,9 @@ export async function waitForJob(
 			);
 		}
 
-		if (Date.now() + pollIntervalSeconds * 1000 > deadline) {
+		const delaySeconds = Math.min(pollIntervalSeconds, 2 ** attempt);
+		attempt++;
+		if (Date.now() + delaySeconds * 1000 > deadline) {
 			throw new NodeOperationError(
 				this.getNode(),
 				`The job was still running after ${timeoutSeconds} seconds`,
@@ -189,7 +195,7 @@ export async function waitForJob(
 				},
 			);
 		}
-		await sleep(pollIntervalSeconds * 1000);
+		await sleep(delaySeconds * 1000);
 	}
 }
 
