@@ -24,3 +24,16 @@ jobs:
         env:
           PYTHON_VERSION: ${{ matrix.python }}
         run: ./scripts/test.sh
+
+  # importly supports Python 3.9 (the loaders need 3.10+), so test the SDK on its own there.
+  sdk-oldest-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: importly unit tests on Python 3.9
+        working-directory: python
+        run: |
+          uv venv -q --python 3.9 .venv39
+          uv pip install -q --python .venv39/bin/python -e "./importly[test]"
+          cd importly && ../.venv39/bin/python -m pytest -q
