@@ -26,7 +26,13 @@ for chunk in transcript.chunks(120):
     print(chunk.start_timestamp, chunk.text[:80])
 ```
 
-By default the transcript comes from the media's captions. If there are none, `transcribe` raises `TranscriptionProviderRequiredError` with a `quote`; pass `provider="importly"` to use built-in speech-to-text, optionally with `max_cost_dollars`.
+By default the transcript comes from the media's captions. If there are none, `transcribe` raises `TranscriptionProviderRequiredError` with a `quote`. To get a transcript for any video in one call, pass `mode="auto"`: captions when there are some, built-in speech-to-text when there aren't, capped by `max_cost_dollars`:
+
+```python
+transcript = client.transcribe(url, mode="auto", max_cost_dollars=0.50)
+```
+
+`mode="ai"` always uses speech-to-text; `provider="importly"` does the same without `mode`.
 
 ## File
 
@@ -66,18 +72,27 @@ async def main(urls):
 Every job runs in the background. The one-call helpers above poll until it's done. In a web app, start the job with a `webhook_url` and handle the result when it arrives:
 
 ```python
-job = client.start_transcription(url, webhook_url="https://your-app.com/webhooks/importly?token=" + WEBHOOK_TOKEN)
+job = client.start_transcription(url, mode="auto", webhook_url="https://your-app.com/webhooks/importly")
 save(job.job_id)
 ```
 
+Every delivery is signed. Copy your webhook signing secret (`whsec_...`) from the [API key page](https://www.importly.io/dashboard/api-key?utm_source=pypi&utm_medium=package&utm_campaign=guerrilla-2026-11) into `IMPORTLY_WEBHOOK_SECRET`, and pass the **raw** body and the `Importly-Signature` header to `parse_webhook`:
+
 ```python
-from importly.webhooks import parse_webhook, token_matches
+import os
+from flask import abort, request
+from importly.webhooks import InvalidSignatureError, parse_webhook
 
 @app.post("/webhooks/importly")  # Flask
 def importly_webhook():
-    if not token_matches(request.args.get("token"), WEBHOOK_TOKEN):
+    try:
+        event = parse_webhook(
+            request.get_data(),
+            signature=request.headers.get("Importly-Signature"),
+            secret=os.environ["IMPORTLY_WEBHOOK_SECRET"],
+        )
+    except InvalidSignatureError:
         abort(401)
-    event = parse_webhook(request.get_data())
     if event.succeeded and event.job_type == "transcribe":
         store_transcript(event.job_id, event.result.text)
     elif event.failed:
@@ -85,7 +100,7 @@ def importly_webhook():
     return "", 204
 ```
 
-Each job gets one delivery and no retries, so keep a fallback: `client.get_job(job_type, job_id)` returns the job's current state. Webhooks aren't signed; use a secret token in the URL as above, and only act on job ids you started.
+`verify_signature(body, header, secret)` does just the check and returns a bool. A delivery that doesn't get a 2xx within 10 seconds is retried for about 21 hours with the same `Importly-Webhook-Id` header, so skip ids you've already handled. `client.get_job(job_type, job_id)` returns a job's current state if you need to check one yourself. Webhook URLs must be public `https://`, so in local development, poll instead.
 
 You can also do it in steps yourself: `start_import` / `get_import` / `wait_for_import`, and the same for `transcription`, `metadata` and `basic_metadata`.
 
@@ -93,21 +108,24 @@ You can also do it in steps yourself: `start_import` / `get_import` / `wait_for_
 
 | Exception | When | What to do |
 | --- | --- | --- |
-| `AuthenticationError` (401) | Missing or wrong API key | Check `IMPORTLY_API_KEY` |
+| `MissingAPIKeyError` | No `api_key` and no `IMPORTLY_API_KEY` | Set the variable |
+| `AuthenticationError` (401) | Wrong API key | Check `IMPORTLY_API_KEY` |
 | `InsufficientBalanceError` (402) | Balance too low to start the job (`balance_required`) | Add credits |
-| `InvalidURLError` (400, `INVALID_URL`) | The link isn't a valid or supported media URL | Fix the URL |
+| `InvalidURLError` (400, `INVALID_URL`, `PLAYLIST_NOT_SUPPORTED`) | The link isn't a valid URL, or it's a playlist | Fix the URL |
+| `NotFoundError` (404) | No job with that id on this account | Check the job id |
 | `InvalidRequestError` (400) | Another bad parameter | Fix the request |
 | `RateLimitError` (429) | Over the hourly limit (`retry_after` seconds) | Retried automatically when the wait is under a minute |
 | `InternalServerError` (5xx) | Something broke on Importly's side | Status calls are retried; job starts are not, so they can't start twice |
-| `JobFailedError` | The job ran and failed, e.g. `VIDEO_PRIVATE`, `MAX_COST_EXCEEDED` (`.code`, `.documentation_url`) | See the linked page |
-| `TranscriptionProviderRequiredError` | No captions and no `provider` (`.quote`) | Retry with `provider="importly"` |
+| `JobFailedError` | The job ran and failed, e.g. `INVALID_URL` for a site that isn't supported, `VIDEO_UNAVAILABLE`, `MAX_COST_EXCEEDED` (`.code`, `.documentation_url`, `.retryable`) | See the linked page |
+| `TranscriptionProviderRequiredError` | No captions, and no `mode="auto"` or `provider` (`.quote`) | Retry with `mode="auto"` |
 | `JobTimeoutError` | Still running when `timeout` ran out | Poll later or use a webhook |
+| `APIConnectionError` | No response from the API (DNS, TLS, network) | Retry later |
 
 All of them inherit from `ImportlyError`.
 
 ## Pricing
 
-Pay as you go from a credit balance: transcripts from captions and metadata are $0.003 per link, downloads $0.002 per MB (min $0.01). See [pricing](https://www.importly.io/pricing?utm_source=pypi&utm_medium=package&utm_campaign=guerrilla-2026-11).
+Pay as you go from a credit balance: transcripts from captions and metadata are $0.003 per link, speech-to-text $0.01 per minute, downloads $0.002 per MB (min $0.01). See [pricing](https://www.importly.io/pricing?utm_source=pypi&utm_medium=package&utm_campaign=guerrilla-2026-11).
 
 ## Links
 
