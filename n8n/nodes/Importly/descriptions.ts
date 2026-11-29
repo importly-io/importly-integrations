@@ -226,6 +226,14 @@ export const fieldProperties: INodeProperties[] = [
 					'Folder prefix in your bucket. Defaults to the prefix in your S3 settings. Needs Copy to Your S3 Bucket.',
 			},
 			{
+				displayName: 'Compatible Codecs (H.264/AAC)',
+				name: 'compatibleCodecs',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to prefer H.264 video and AAC audio, which play everywhere (Safari, iOS, QuickTime, editors, Drive previews), over smaller AV1, VP9, HEVC or Opus files. The file is usually larger.',
+			},
+			{
 				displayName: 'Copy to Your S3 Bucket',
 				name: 'store',
 				type: 'boolean',

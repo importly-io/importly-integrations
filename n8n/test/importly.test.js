@@ -455,3 +455,22 @@ test('Transcript > Get with Source "Captions, Else Importly Speech-to-Text" send
 	});
 	assert.equal(output[0].json.text, 'hi');
 });
+
+test('Media > Import sends compatibleCodecs when turned on', async () => {
+	const ctx = makeContext({
+		params: {
+			resource: 'media',
+			operation: 'import',
+			url: 'https://www.tiktok.com/@user/video/1',
+			waitForCompletion: false,
+			options: { compatibleCodecs: true, videoQuality: '720p' },
+		},
+		api: () => ok({ jobId: 'job-c', status: 'queued' }),
+	});
+	await run(ctx);
+	assert.deepEqual(ctx.calls[0].body, {
+		url: 'https://www.tiktok.com/@user/video/1',
+		videoQuality: '720p',
+		compatibleCodecs: true,
+	});
+});

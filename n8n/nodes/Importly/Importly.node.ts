@@ -209,6 +209,7 @@ export function buildJobBody(kind: JobKind, url: string, options: IDataObject): 
 			'maxCostDollars',
 			'transcriptLanguage',
 		]);
+		if (options.compatibleCodecs === true) body.compatibleCodecs = true;
 		if (options.includeTranscript === true) body.includeTranscript = true;
 		if (options.store === true) {
 			body.store = true;
