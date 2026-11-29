@@ -15,7 +15,12 @@ It runs on the [Importly API](https://www.importly.io/?utm_source=llamaindex&utm
 from llama_index.core import VectorStoreIndex
 from llama_index.readers.importly import ImportlyReader
 
-reader = ImportlyReader(transcript_format="chunks", chunk_size_seconds=60)
+reader = ImportlyReader(
+    transcript_format="chunks",
+    chunk_size_seconds=60,
+    mode="auto",  # captions when the video has them, speech-to-text when it doesn't
+    max_cost_dollars=0.10,
+)
 documents = reader.load_data(
     [
         "https://www.youtube.com/watch?v=jNQXAC9IVRw",
@@ -23,7 +28,9 @@ documents = reader.load_data(
     ]
 )
 # async: documents = await reader.aload_data([...])
+# streaming: for doc in reader.lazy_load_data([...]): ...
 
+# Uses the LLM and embedding model in your Settings (OpenAI by default).
 index = VectorStoreIndex.from_documents(documents)
 response = index.as_query_engine().query("What does he say about the elephants?")
 for node in response.source_nodes:
@@ -39,14 +46,15 @@ Document metadata: `url`, `title`, `duration`, `language`, `thumbnail`, `transcr
 | `transcript_format` | `"text"` | `"text"` (one Document per link), `"chunks"` (~`chunk_size_seconds` windows) or `"segments"` |
 | `chunk_size_seconds` | `120` | Window length for `"chunks"`; segments are never split |
 | `language` | captions' default | Two-letter code, e.g. `"es"` |
-| `provider` | `None` | `"importly"` turns on speech-to-text for media without captions (billed per minute) |
-| `max_cost_dollars` | `None` | Cap per link for speech-to-text |
+| `mode` | `None` (captions only) | `"auto"`: captions, and speech-to-text (billed per minute) only for media without them. `"captions"`: never speech-to-text. `"ai"`: always speech-to-text |
+| `provider` | `None` | Speech-to-text provider. Set without `mode`, it runs speech-to-text on every link, even ones with captions |
+| `max_cost_dollars` | `None` | Cap per link; a link that would cost more fails with its price instead of running |
 | `include_metadata` | `True` | Adds `title` and `thumbnail` (one extra $0.003 call per link) |
 | `continue_on_failure` | `False` | Log and skip failing links instead of raising |
 | `max_concurrency` | `4` | Links processed at once in `aload_data` |
 | `api_key` | `IMPORTLY_API_KEY` | Never serialized with the reader |
 
-Transcripts from captions cost $0.003 per link. Media without captions raises `importly.TranscriptionProviderRequiredError` with a price quote unless you set `provider="importly"`.
+Transcripts from captions cost $0.003 per link, speech-to-text $0.01 a minute. Without `mode="auto"`, media without captions raises `importly.TranscriptionProviderRequiredError` with a price quote. A link with no speech at all returns no Document and logs a warning.
 
 Need the file or full metadata too? The same key works with the [`importly`](https://pypi.org/project/importly/) SDK.
 
