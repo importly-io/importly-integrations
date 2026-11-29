@@ -61,6 +61,8 @@ test('credential sends the key as a Bearer token and tests against /balance', ()
 	);
 	assert.equal(credential.test.request.url, '/balance');
 	assert.equal(credential.properties[0].typeOptions.password, true);
+	const rule = credential.test.rules.find((r) => r.properties.value === 401);
+	assert.match(rule.properties.message, /dashboard\/api-key/);
 });
 
 test('Media > Import polls until completed and outputs the file as binary', async () => {

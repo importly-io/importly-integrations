@@ -43,5 +43,15 @@ export class ImportlyApi implements ICredentialType {
 			url: '/balance',
 			method: 'GET',
 		},
+		rules: [
+			{
+				type: 'responseCode',
+				properties: {
+					value: 401,
+					message:
+						'Importly didn’t accept this API key. Copy it again from https://www.importly.io/dashboard/api-key (a new key is shown once).',
+				},
+			},
+		],
 	};
 }
