@@ -474,3 +474,29 @@ test('Media > Import sends compatibleCodecs when turned on', async () => {
 		compatibleCodecs: true,
 	});
 });
+
+test('a failed job says which node option fixes it', async () => {
+	const ctx = makeContext({
+		params: {
+			resource: 'transcript',
+			operation: 'get',
+			url: 'https://www.tiktok.com/@user/video/1',
+			waitForCompletion: true,
+			options: FAST,
+		},
+		api: (method) =>
+			method === 'POST'
+				? ok({ jobId: 'job-h', status: 'queued' })
+				: ok({
+						jobId: 'job-h',
+						status: 'failed',
+						message: 'This video has no captions. Add "provider": "importly" to transcribe it.',
+						code: 'TRANSCRIPTION_PROVIDER_REQUIRED',
+					}),
+	});
+	await assert.rejects(run(ctx), (error) => {
+		assert.match(error.description, /Options > Source/);
+		assert.match(error.description, /TRANSCRIPTION_PROVIDER_REQUIRED/);
+		return true;
+	});
+});

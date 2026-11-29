@@ -70,8 +70,25 @@ export async function importlyApiRequest(
 	return body;
 }
 
+/**
+ * Importly's messages name API fields (`provider`, `maxCostDollars`); say which
+ * node option to change instead.
+ */
+const NODE_HINTS: Record<string, string> = {
+	TRANSCRIPTION_PROVIDER_REQUIRED:
+		'In this node, set Options > Source to "Captions, Else Importly Speech-to-Text" or "Importly Speech-to-Text"',
+	MAX_COST_EXCEEDED:
+		'In this node, lower Options > Video Quality, set Options > Format to Audio Only, or raise Options > Max Cost (USD)',
+};
+
+export function nodeHint(code: unknown): string | undefined {
+	return typeof code === 'string' ? NODE_HINTS[code] : undefined;
+}
+
 function describeError(body: IDataObject): string | undefined {
 	const parts: string[] = [];
+	const hint = nodeHint(body.code);
+	if (hint) parts.push(hint);
 	if (typeof body.code === 'string') parts.push(`Code: ${body.code}`);
 	if (typeof body.documentationUrl === 'string') parts.push(`More: ${body.documentationUrl}`);
 	return parts.length ? parts.join('. ') : undefined;
@@ -148,6 +165,7 @@ export async function waitForJob(
 		if (status?.status === 'completed') return status;
 		if (status?.status === 'failed') {
 			const description = [
+				nodeHint(status.code) ?? '',
 				typeof status.code === 'string' ? `Code: ${status.code}` : '',
 				typeof status.documentationUrl === 'string' ? `More: ${status.documentationUrl}` : '',
 				`Job ID: ${jobId}`,
