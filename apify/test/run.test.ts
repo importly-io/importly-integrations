@@ -234,7 +234,16 @@ test('waits out a short rate limit, then gives up on a job that runs past the ti
 test('metadata keeps the standard fields unless full detail is asked for', () => {
 	const final = {
 		jobId: 'm',
-		result: { title: 'T', duration: 19, formats: [{}], extractor_key: 'Youtube', view_count: 5 },
+		result: {
+			title: 'T',
+			duration: 19,
+			formats: [{}],
+			view_count: 5,
+			webpage_url: 'https://www.youtube.com/watch?v=x',
+			webpage_url_domain: 'youtube.com',
+			url: 'https://rr1.example/stream.webm',
+			status: 'raw',
+		},
 	};
 	const standard = metadata.toItem('https://a.example', final, {});
 	assert.deepEqual(standard, {
@@ -244,10 +253,22 @@ test('metadata keeps the standard fields unless full detail is asked for', () =>
 		title: 'T',
 		duration: 19,
 		view_count: 5,
-		platform: 'Youtube',
+		webpage_url: 'https://www.youtube.com/watch?v=x',
+		platform: 'youtube.com',
 	});
 	const full = metadata.toItem('https://a.example', final, { detail: 'full' });
 	assert.deepEqual(full.formats, [{}]);
+	// The raw result's own url/status don't replace the item's.
+	assert.equal(full.url, 'https://a.example');
+	assert.equal(full.status, 'completed');
+
+	// No webpage_url_domain (e.g. basic detail): the host of webpage_url.
+	const basic = metadata.toItem(
+		'https://a.example',
+		{ jobId: 'b', result: { title: 'T', webpage_url: 'https://m.tiktok.com/@a/video/1' } },
+		{ detail: 'basic' },
+	);
+	assert.equal(basic.platform, 'tiktok.com');
 });
 
 test('no API key: one item explaining how to get one, and the run succeeds', async () => {

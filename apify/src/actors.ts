@@ -128,6 +128,24 @@ export const STANDARD_METADATA_FIELDS = [
 	'is_live',
 ];
 
+/**
+ * The site a link is on, e.g. "youtube.com". The API doesn't return
+ * `extractor_key`, so this comes from `webpage_url_domain` or `webpage_url`.
+ */
+function platformOf(result: Json): string | undefined {
+	if (typeof result.webpage_url_domain === 'string' && result.webpage_url_domain) {
+		return result.webpage_url_domain;
+	}
+	if (typeof result.webpage_url === 'string') {
+		try {
+			return new URL(result.webpage_url).hostname.replace(/^(www|m)\./, '');
+		} catch {
+			// not a URL: no platform
+		}
+	}
+	return typeof result.extractor_key === 'string' ? result.extractor_key : undefined;
+}
+
 export const metadata: ActorDefinition = {
 	name: 'importly-metadata',
 	kind: (input) => (input.detail === 'basic' ? 'basicMetadata' : 'metadata'),
@@ -146,10 +164,11 @@ export const metadata: ActorDefinition = {
 				if (result[key] !== undefined && result[key] !== null) fields[key] = result[key];
 			}
 		}
-		if (fields.extractor_key !== undefined) {
-			fields.platform = fields.extractor_key;
-			delete fields.extractor_key;
-		}
+		const platform = platformOf(result);
+		if (platform) fields.platform = platform;
+		delete fields.extractor_key;
+		// Raw metadata can carry its own `url` or `status`; the item's own fields win.
+		for (const key of ['url', 'status', 'jobId']) delete fields[key];
 		return dropUndefined({ url, status: 'completed', jobId: final.jobId, ...fields });
 	},
 };
