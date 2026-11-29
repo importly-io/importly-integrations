@@ -40,7 +40,7 @@ from ._types import (
     format_timestamp,
 )
 from ._version import __version__
-from .webhooks import InvalidWebhookError, WebhookEvent, parse_webhook, token_matches
+from .webhooks import InvalidSignatureError, InvalidWebhookError, WebhookEvent, parse_webhook, token_matches, verify_signature
 
 __all__ = [
     "Importly",
@@ -72,6 +72,8 @@ __all__ = [
     "format_timestamp",
     "WebhookEvent",
     "InvalidWebhookError",
+    "InvalidSignatureError",
+    "verify_signature",
     "parse_webhook",
     "token_matches",
     "__version__",
