@@ -26,7 +26,7 @@ Downloading media from a server is where most pipelines break. Sites block reque
 | **Audio quality** | `low` (up to 64 kbps) to `best`. Default `medium` (up to 128 kbps) |
 | **Plays everywhere (H.264 / AAC)** | Prefer files that play in Safari, iOS, QuickTime and video editors |
 | **Also get the transcript** | Adds a timestamped transcript to each item |
-| **Max cost per link** | Optional cap in dollars. A link that would cost more fails before anything is downloaded |
+| **Max cost per link** | Optional cap in dollars, at least `0.01`. A link that would cost more fails before anything is downloaded, and you're charged only the $0.003 price check |
 | **Timeout per link**, **Links at once** | Run settings |
 
 Example input:

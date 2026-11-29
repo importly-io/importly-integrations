@@ -102,7 +102,7 @@
 			"title": "Max cost per link (USD)",
 			"type": "string",
 			"editor": "textfield",
-			"description": "Optional cap in dollars for each link, e.g. 0.50. A link that would cost more fails with MAX_COST_EXCEEDED before anything is downloaded."
+			"description": "Optional cap in dollars for each link, at least 0.01, e.g. 0.50. A link that would cost more fails with MAX_COST_EXCEEDED before anything is downloaded; only the $0.003 price check is charged."
 		},
 		"fitQualityToBalance": {
 			"title": "Lower the quality to fit my balance",

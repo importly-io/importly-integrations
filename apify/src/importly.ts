@@ -201,7 +201,7 @@ function apiError(httpStatus: number, body: Json): ImportlyError {
 
 	if (httpStatus === 401) {
 		return new ImportlyError(
-			`Importly rejected the API key (${apiMessage}). Copy your key from https://www.importly.io/dashboard/api-key and paste it into "Importly API key". No key yet? Sign up free, no card required: ${SIGNUP_URL}`,
+			`Importly rejected the API key (${apiMessage}). Copy your key from https://www.importly.io/dashboard/api-key and paste it into "Importly API key". No key yet? Importly is free to try, no card required: ${SIGNUP_URL}`,
 			{ code: 'UNAUTHORIZED', httpStatus, documentationUrl, fatal: true },
 		);
 	}
