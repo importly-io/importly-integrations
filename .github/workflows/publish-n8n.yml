@@ -5,7 +5,9 @@
 # Release: bump "version" in n8n/package.json and n8n/CHANGELOG.md, commit, then either
 #   - push a tag n8n-v<version> (e.g. git tag n8n-v0.1.0 && git push origin n8n-v0.1.0), or
 #   - run this workflow by hand (Actions > Publish n8n node > Run workflow).
-# Needs the NPM_TOKEN repository secret (an npm granular token with publish rights).
+# Auth: npm trusted publishing (OIDC). On npmjs.com > n8n-nodes-importly > Settings > Trusted
+# Publisher, add GitHub Actions: importly-io / importly-integrations / publish-n8n.yml. No token needed.
+# An NPM_TOKEN repository secret (granular token with publish rights) still works as a fallback.
 
 name: Publish n8n node
 
@@ -43,6 +45,9 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME} does not match package version ${VERSION}" >&2
             exit 1
           fi
+
+      # Trusted publishing needs npm >= 11.5.1; Node 22 ships npm 10.
+      - run: npm install -g npm@^11.5.1
 
       - run: npm ci
       - run: npm run lint
