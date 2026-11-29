@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "llama-index-readers-importly"
-version = "0.1.0"
+version = "0.1.1"
 description = "LlamaIndex reader for video and audio links (YouTube, TikTok, podcasts and more) via the Importly API. Works from servers where downloads get blocked."
 readme = "README.md"
 requires-python = ">=3.10,<4.0"
@@ -20,7 +20,7 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
-  "importly>=0.1.0,<0.2",
+  "importly>=0.1.1,<0.2",
   "llama-index-core>=0.12.0,<0.15",
 ]
 

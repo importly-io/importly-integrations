@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Transcript > Get: new **Source** option "Captions, Else Importly Speech-to-Text".
 - Media > Import: new **Compatible Codecs (H.264/AAC)** option.
