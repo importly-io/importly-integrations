@@ -26,8 +26,8 @@ Follow the [community nodes installation guide](https://docs.n8n.io/integrations
 
 | Resource | Operation | What you get |
 | --- | --- | --- |
-| Media | Import | The video or audio file as binary data (ready for Google Drive, S3, Dropbox or any node that takes a file), plus a download link valid for 7 days. Options: video or audio only, video and audio quality, a cost cap, a transcript from the same job, and a copy straight to your own S3-compatible bucket. |
-| Transcript | Get | Plain text plus timestamped segments. Uses the video's captions by default; switch **Source** to Importly speech-to-text for videos without captions. |
+| Media | Import | The video or audio file as binary data (ready for Google Drive, S3, Dropbox or any node that takes a file), plus a download link valid for 7 days. Options: video or audio only, video and audio quality, H.264/AAC files that play everywhere, a cost cap, a transcript from the same job, and a copy straight to your own S3-compatible bucket. |
+| Transcript | Get | Plain text plus timestamped segments. Uses the video's captions by default. For videos without captions, set **Source** to **Captions, Else Importly Speech-to-Text** (captions where there are any, speech-to-text otherwise) or **Importly Speech-to-Text** (always). |
 | Metadata | Get | Title, description, uploader, upload date, duration, views, likes, comments, thumbnail, tags. Turn off **Simplify** for the full response, including every available format. |
 | Metadata | Get Basic | Just the title, duration and thumbnail. Faster. |
 | Job | Get Status | The state and result of a job you started earlier, by job ID. |
@@ -48,11 +48,11 @@ Failed jobs stop the workflow with Importly's message (for example "Source video
 
 ## Templates
 
-Import these from `templates/` (in n8n: **Workflows > Import from File**):
+Three ready-made workflows live in [`n8n/templates`](https://github.com/importly-io/importly-integrations/tree/main/n8n/templates) on GitHub. In n8n, open a new workflow, use the **...** menu to import from URL, and paste one of these links (or download the file and import it from file):
 
-- `save-youtube-videos-to-google-drive.json`: every new video on a YouTube channel lands in a Google Drive folder.
-- `youtube-transcripts-to-google-sheets.json`: add video links to a sheet and get the title, language and transcript filled in every day.
-- `tiktok-instagram-form-to-s3.json`: a form takes a TikTok or Instagram link and saves the video plus a metadata JSON file to S3.
+- [Save new YouTube videos to Google Drive](https://raw.githubusercontent.com/importly-io/importly-integrations/main/n8n/templates/save-youtube-videos-to-google-drive.json): every new video on a YouTube channel lands in a Google Drive folder.
+- [YouTube transcripts to Google Sheets](https://raw.githubusercontent.com/importly-io/importly-integrations/main/n8n/templates/youtube-transcripts-to-google-sheets.json): add video links to a sheet and get the title, language and transcript filled in every day.
+- [TikTok and Instagram links from a form to S3](https://raw.githubusercontent.com/importly-io/importly-integrations/main/n8n/templates/tiktok-instagram-form-to-s3.json): a form takes a TikTok or Instagram link and saves the video plus a metadata JSON file to S3.
 
 ## Pricing
 
