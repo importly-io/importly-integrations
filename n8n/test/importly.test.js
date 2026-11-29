@@ -432,3 +432,26 @@ test('keeps item order when several links run at once', async () => {
 		[0, 1, 2, 3, 4, 5, 6],
 	);
 });
+
+test('Transcript > Get with Source "Captions, Else Importly Speech-to-Text" sends mode auto', async () => {
+	const ctx = makeContext({
+		params: {
+			resource: 'transcript',
+			operation: 'get',
+			url: 'https://www.tiktok.com/@user/video/1',
+			waitForCompletion: true,
+			options: { ...FAST, provider: 'auto', maxCostDollars: 0.2 },
+		},
+		api: (method) =>
+			method === 'POST'
+				? ok({ jobId: 'job-a', status: 'queued' })
+				: ok({ jobId: 'job-a', status: 'completed', result: { text: 'hi', source: 'importly' } }),
+	});
+	const [output] = await run(ctx);
+	assert.deepEqual(ctx.calls[0].body, {
+		url: 'https://www.tiktok.com/@user/video/1',
+		mode: 'auto',
+		maxCostDollars: 0.2,
+	});
+	assert.equal(output[0].json.text, 'hi');
+});

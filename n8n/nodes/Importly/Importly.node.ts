@@ -218,7 +218,10 @@ export function buildJobBody(kind: JobKind, url: string, options: IDataObject): 
 
 	if (kind === 'transcript') {
 		copyIfSet(options, body, ['language', 'maxCostDollars']);
-		if (typeof options.provider === 'string' && options.provider !== 'captions') {
+		if (options.provider === 'auto') {
+			// Captions when there are any, otherwise Importly's built-in speech-to-text.
+			body.mode = 'auto';
+		} else if (typeof options.provider === 'string' && options.provider !== 'captions') {
 			body.provider = options.provider;
 		}
 	}

@@ -335,6 +335,12 @@ export const fieldProperties: INodeProperties[] = [
 						value: 'assemblyai',
 					},
 					{
+						name: 'Captions, Else Importly Speech-to-Text',
+						value: 'auto',
+						description:
+							'Use the video’s captions when it has them, otherwise transcribe the audio ($0.01 per minute). Set Max Cost to cap long videos.',
+					},
+					{
 						name: 'Deepgram (Key Saved in Importly)',
 						value: 'deepgram',
 					},
