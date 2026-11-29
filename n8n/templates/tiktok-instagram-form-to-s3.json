@@ -101,7 +101,7 @@
       "parameters": {
         "operation": "upload",
         "bucketName": "your-bucket",
-        "fileName": "=videos/{{ $('Get metadata').item.json.id }}/{{ $json.filename }}",
+        "fileName": "=videos/{{ $('Get metadata').item.json.id }}/video.{{ $binary.data.fileExtension }}",
         "additionalFields": {}
       },
       "id": "b03584ac-e222-4b32-8790-9cf488901a09",

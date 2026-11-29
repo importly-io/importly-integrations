@@ -84,3 +84,23 @@ for (const file of templates) {
 		assert.ok(!/yt-dlp|proxy|proxies/i.test(text), 'no mechanism claims');
 	});
 }
+
+test('the transcripts template keeps going when one link fails', () => {
+	const workflow = JSON.parse(
+		fs.readFileSync(path.join(templatesDir, 'youtube-transcripts-to-google-sheets.json'), 'utf8'),
+	);
+	const byName = Object.fromEntries(workflow.nodes.map((node) => [node.name, node]));
+	assert.equal(byName['Get transcript'].onError, 'continueRegularOutput');
+	assert.equal(byName['Get title'].onError, 'continueRegularOutput');
+	const columns = byName['Write transcript to sheet'].parameters.columns.value;
+	assert.match(columns.transcript, /\?\? 'Error: '/);
+});
+
+test('the S3 template names the video by ID, not by its title', () => {
+	const workflow = JSON.parse(
+		fs.readFileSync(path.join(templatesDir, 'tiktok-instagram-form-to-s3.json'), 'utf8'),
+	);
+	const save = workflow.nodes.find((node) => node.name === 'Save video to S3');
+	assert.ok(!save.parameters.fileName.includes('filename'));
+	assert.match(save.parameters.fileName, /fileExtension/);
+});
