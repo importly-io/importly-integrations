@@ -267,3 +267,44 @@ async def test_async_errors():
     client = AsyncImportly("k", http_client=api.async_client())
     with pytest.raises(AuthenticationError):
         await client.start_import(URL)
+
+
+def test_transcribe_mode_and_wait_use_the_inline_result_without_polling():
+    api = FakeAPI().on("POST", "/transcribe", ok({"jobId": JOB, "status": "completed", "result": TRANSCRIPT_RESULT}))
+    transcript = make(api).transcribe(URL, mode="auto", wait=25, max_cost_dollars=0.5)
+    assert api.json_body(0) == {"url": URL, "mode": "auto", "wait": 25, "maxCostDollars": 0.5}
+    assert len(api.requests) == 1  # finished inside wait: no status poll
+    assert transcript.segments[0].text.startswith("All right")
+
+
+def test_transcribe_wait_inline_failure_raises():
+    api = FakeAPI().on("POST", "/transcribe", ok({"jobId": JOB, "status": "failed", "code": "VIDEO_PRIVATE", "message": "private"}))
+    with pytest.raises(JobFailedError) as info:
+        make(api).transcribe(URL, mode="captions", wait=True)
+    assert info.value.code == "VIDEO_PRIVATE"
+    assert len(api.requests) == 1
+
+
+def test_transcribe_wait_still_running_falls_back_to_polling():
+    api = (
+        FakeAPI()
+        .on("POST", "/transcribe", ok({"jobId": JOB, "status": "running", "message": "still running"}))
+        .on("GET", "/transcribe/status", ok({"jobId": JOB, "status": "completed", "result": TRANSCRIPT_RESULT}))
+    )
+    transcript = make(api).transcribe(URL, mode="ai", wait=True)
+    assert transcript.text
+    assert len(api.calls("GET", "/transcribe/status")) == 1
+
+
+async def test_async_transcribe_wait_inline():
+    api = FakeAPI().on("POST", "/transcribe", ok({"jobId": JOB, "status": "completed", "result": TRANSCRIPT_RESULT}))
+    async with AsyncImportly("k", http_client=api.async_client()) as client:
+        transcript = await client.transcribe(URL, mode="auto", wait=True)
+    assert transcript.source == "platform_captions"
+    assert len(api.requests) == 1
+
+
+def test_import_accepts_compatible_codecs_and_fit_quality_to_balance():
+    api = FakeAPI().on("POST", "/import", ok({"jobId": JOB, "status": "queued", "message": "q"}))
+    make(api).start_import(URL, video_quality="1080p", compatible_codecs=True, fit_quality_to_balance=True)
+    assert api.json_body(0) == {"url": URL, "videoQuality": "1080p", "compatibleCodecs": True, "fitQualityToBalance": True}

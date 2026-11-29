@@ -34,7 +34,9 @@ _IMPORT_FIELDS = {
     "include_audio": "includeAudio",
     "video_quality": "videoQuality",
     "audio_quality": "audioQuality",
+    "compatible_codecs": "compatibleCodecs",
     "max_cost_dollars": "maxCostDollars",
+    "fit_quality_to_balance": "fitQualityToBalance",
     "webhook_url": "webhookUrl",
     "include_transcript": "includeTranscript",
     "transcript_provider": "transcriptProvider",
@@ -49,6 +51,8 @@ _IMPORT_FIELDS = {
 }
 
 _TRANSCRIBE_FIELDS = {
+    "mode": "mode",
+    "wait": "wait",
     "language": "language",
     "provider": "provider",
     "api_key": "apiKey",

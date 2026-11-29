@@ -34,6 +34,7 @@ from ._base import (
 )
 from ._errors import APIConnectionError, JobTimeoutError
 from ._types import (
+    FINAL_STATUSES,
     Balance,
     BasicMetadata,
     ImportResult,
@@ -138,7 +139,7 @@ class Importly:
 
     def start_import(self, url: str, **options: Any) -> QueuedJob:
         """Queue a download. Options: ``include_video``, ``include_audio``, ``video_quality``,
-        ``audio_quality``, ``max_cost_dollars``, ``webhook_url``, ``include_transcript``,
+        ``audio_quality``, ``compatible_codecs``, ``max_cost_dollars``, ``fit_quality_to_balance``, ``webhook_url``, ``include_transcript``,
         ``transcript_provider``, ``transcript_api_key``, ``transcript_language``,
         ``transcript_options``, ``store``, ``storage_path``, ``storage_filename``,
         ``storage_bucket``, ``storage_class``."""
@@ -160,9 +161,12 @@ class Importly:
     # -- transcribe ------------------------------------------------------
 
     def start_transcription(self, url: str, **options: Any) -> QueuedJob:
-        """Queue a transcription. Options: ``language``, ``provider`` (``importly``,
-        ``assemblyai``, ``deepgram``, ``openai``), ``api_key``, ``provider_options``,
-        ``max_cost_dollars``, ``webhook_url``. Without ``provider`` it uses the media's captions."""
+        """Queue a transcription. Options: ``mode`` (``auto``, ``captions``, ``ai``), ``wait``
+        (seconds, or ``True`` for 30), ``language``, ``provider`` (``importly``, ``assemblyai``,
+        ``deepgram``, ``openai``), ``api_key``, ``provider_options``, ``max_cost_dollars``,
+        ``webhook_url``. Without ``mode`` or ``provider`` it uses the media's captions.
+        With ``wait``, a job that finished in time comes back with ``status`` ``completed``
+        or ``failed`` and the result in ``raw``."""
         return self._start("transcribe", url, options)
 
     def get_transcription(self, job_id: str) -> JobStatus:
@@ -175,8 +179,10 @@ class Importly:
         self, url: str, *, timeout: float = DEFAULT_WAIT_TIMEOUT, poll_interval: float = DEFAULT_POLL_INTERVAL, **options: Any
     ) -> Transcript:
         """Transcribe and wait. Raises ``TranscriptionProviderRequiredError`` (with a ``quote``)
-        when the media has no captions and no ``provider`` was set."""
+        when the media has no captions and neither ``mode="auto"`` nor ``provider`` was set."""
         job = self.start_transcription(url, **options)
+        if job.status in FINAL_STATUSES:
+            return result_or_raise(status_or_raise("transcribe", job.job_id, job.raw))
         return self.wait_for_transcription(job.job_id, timeout=timeout, poll_interval=poll_interval)
 
     # -- metadata --------------------------------------------------------
@@ -328,6 +334,8 @@ class AsyncImportly:
         self, url: str, *, timeout: float = DEFAULT_WAIT_TIMEOUT, poll_interval: float = DEFAULT_POLL_INTERVAL, **options: Any
     ) -> Transcript:
         job = await self.start_transcription(url, **options)
+        if job.status in FINAL_STATUSES:
+            return result_or_raise(status_or_raise("transcribe", job.job_id, job.raw))
         return await self.wait_for_transcription(job.job_id, timeout=timeout, poll_interval=poll_interval)
 
     async def start_metadata(self, url: str, *, webhook_url: Optional[str] = None) -> QueuedJob:
