@@ -14,7 +14,7 @@ from ._errors import (
     error_from_response,
     job_failed_error,
 )
-from ._types import JobStatus, parse_job_status
+from ._types import ImportResult, JobStatus, parse_job_status
 from ._version import __version__
 
 DEFAULT_BASE_URL = "https://api.importly.io"
@@ -200,3 +200,12 @@ def result_or_raise(status: JobStatus) -> Any:
     if status.failed:
         raise job_failed_error(status.job_type, status.job_id, status.raw)
     return status.result
+
+
+def transcript_is_running(result: ImportResult) -> bool:
+    return result.transcript_status == "running" and bool(result.transcript_job_id)
+
+
+def refreshed_import(status: JobStatus, previous: ImportResult) -> ImportResult:
+    """The import polled again once its transcript finished; ``previous`` if it can't be read."""
+    return status.result if isinstance(status.result, ImportResult) else previous

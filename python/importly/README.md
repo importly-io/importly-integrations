@@ -67,7 +67,25 @@ audio = client.import_media(url, include_video=False, audio_format="original")
 print(audio.mime_type, audio.filename)  # e.g. audio/webm Me at the zoo.webm
 ```
 
-The file and its transcript in one job: `include_transcript=True`, with `transcript_mode`, `transcript_language`, `transcript_speaker_labels` and `transcript_speakers_expected` working like the `transcribe` options above. With `transcript_mode="captions"` and no captions, the import still succeeds and `result.transcript_skipped_reason` says why. `max_cost_dollars` caps the download and the transcript together; `result.total_cost_in_dollars` is what the job cost.
+The file and its transcript in one job: `include_transcript=True`, with `transcript_mode`, `transcript_language`, `transcript_speaker_labels` and `transcript_speakers_expected` working like the `transcribe` options above. `max_cost_dollars` caps the download and the transcript together; `result.total_cost_in_dollars` is what the job cost.
+
+`result.transcript_status` says where the transcript is:
+
+- `"completed"`: it's in `result.transcript`.
+- `"skipped"`: there's no transcript, and you aren't charged for one; `result.transcript_skipped_reason` says why (for example `transcript_mode="captions"` on media without captions).
+- `"running"`: the file is ready and the transcript isn't yet, which can happen with long media. `import_media` and `wait_for_import` keep waiting for it within their `timeout` (pass `wait_for_transcript=False` to get the file as soon as it's ready). If the timeout runs out first, you still get the result, with the transcript `"running"`: call `client.wait_for_import(job_id)` again later, or `client.wait_for_transcription(result.transcript_job_id)` for just the transcript.
+
+```python
+result = client.import_media(url, include_transcript=True, timeout=1800)
+if result.transcript_status == "completed":
+    print(result.transcript.text[:200])
+elif result.transcript_status == "skipped":
+    print("No transcript:", result.transcript_skipped_reason)
+else:  # "running"
+    save_for_later(result.transcript_job_id)
+```
+
+`result.transcript_job_id` is the transcription job behind the transcript. An import webhook can arrive while the transcript is still running; `wait_for_import(event.job_id)` then waits for it.
 
 Copy straight to your own S3-compatible bucket: `store=True` (set up your bucket in the dashboard first).
 
@@ -139,13 +157,17 @@ You can also do it in steps yourself: `start_import` / `get_import` / `wait_for_
 | `NotFoundError` (404) | No job with that id on this account | Check the job id |
 | `InvalidRequestError` (400) | Another bad parameter | Fix the request |
 | `RateLimitError` (429) | Over the hourly limit (`retry_after` seconds) | Retried automatically when the wait is under a minute |
-| `InternalServerError` (5xx) | Something broke on Importly's side | Status calls are retried; job starts are not, so they can't start twice |
-| `JobFailedError` | The job ran and failed, e.g. `INVALID_URL` for a site that isn't supported, `VIDEO_UNAVAILABLE`, `MAX_COST_EXCEEDED` (`.code`, `.documentation_url`, `.retryable`) | See the linked page |
+| `InternalServerError` (5xx) | Something broke on Importly's side, or (503, `BILLING_UNAVAILABLE`) the balance couldn't be read just now | Status and balance calls are retried; job starts are not, so they can't start twice |
+| `JobFailedError` | The job ran and failed, e.g. `INVALID_URL` for a site that isn't supported, `VIDEO_UNAVAILABLE`, `MAX_COST_EXCEEDED`, `NO_AUDIO` (no speech to transcribe), `TRANSCRIPTION_FAILED` (`.code`, `.documentation_url`, `.retryable`, `.retry_after_seconds`) | If `.retryable` is true (e.g. `BILLING_UNAVAILABLE`), send it again; otherwise see the linked page |
 | `TranscriptionProviderRequiredError` | `mode="captions"` and the media has no captions (`.quote`) | Retry with `mode="auto"` or `"ai"` |
 | `JobTimeoutError` | Still running when `timeout` ran out | Poll later or use a webhook |
 | `APIConnectionError` | No response from the API (DNS, TLS, network) | Retry later |
 
 All of them inherit from `ImportlyError`. A wrong or removed keyword option raises `TypeError` before anything is sent.
+
+## Changes
+
+0.2.2: an import's transcript can still be running when the file is ready. `result.transcript_status` (`"completed"`, `"running"` or `"skipped"`) and `result.transcript_job_id` say so, and `import_media` / `wait_for_import` wait for a running transcript (`wait_for_transcript=False` to skip that). In 0.2.1 a running transcript showed up as `result.transcript = None` with no reason.
 
 ## Upgrading from 0.1
 

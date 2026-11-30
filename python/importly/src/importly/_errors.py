@@ -112,11 +112,16 @@ class RateLimitError(APIError):
 
 
 class InternalServerError(APIError):
-    """5xx: something broke on Importly's side. Safe to retry with backoff."""
+    """5xx: something broke on Importly's side. Safe to retry with backoff.
+
+    A 503 with ``code == "BILLING_UNAVAILABLE"`` means the balance couldn't be read just now
+    (``/balance`` says so instead of reporting $0)."""
 
 
 class JobFailedError(ImportlyError):
-    """A job was accepted but failed, e.g. ``VIDEO_PRIVATE`` or ``MAX_COST_EXCEEDED``."""
+    """A job was accepted but failed, e.g. ``VIDEO_PRIVATE``, ``MAX_COST_EXCEEDED``, ``NO_AUDIO``
+    (no speech to transcribe) or ``TRANSCRIPTION_FAILED``. ``retryable`` says whether the same
+    request can succeed later (true for ``BILLING_UNAVAILABLE``)."""
 
     def __init__(
         self,

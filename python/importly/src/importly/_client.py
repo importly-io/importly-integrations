@@ -28,9 +28,11 @@ from ._base import (
     ClientConfig,
     build_body,
     parse_response,
+    refreshed_import,
     result_or_raise,
     retry_delay,
     status_or_raise,
+    transcript_is_running,
 )
 from ._errors import APIConnectionError, JobTimeoutError
 from ._types import (
@@ -158,15 +160,44 @@ class Importly:
     def get_import(self, job_id: str) -> JobStatus:
         return self.get_job("import", job_id)
 
-    def wait_for_import(self, job_id: str, **wait: Any) -> ImportResult:
-        return self.wait_for_job("import", job_id, **wait)
+    def wait_for_import(
+        self,
+        job_id: str,
+        *,
+        timeout: float = DEFAULT_WAIT_TIMEOUT,
+        poll_interval: float = DEFAULT_POLL_INTERVAL,
+        wait_for_transcript: bool = True,
+    ) -> ImportResult:
+        """Poll until the import finishes. If its transcript is still running
+        (``result.transcript_status == "running"``), keep waiting for it on
+        ``/transcribe/status`` within the same ``timeout``, then return the import again
+        with the transcript (or ``transcript_skipped_reason`` if it failed). When the
+        timeout runs out first, the result comes back with the transcript still
+        ``"running"`` rather than raising, since the file is ready. Pass
+        ``wait_for_transcript=False`` to return as soon as the file is ready."""
+        deadline = time.monotonic() + timeout
+        result: ImportResult = self.wait_for_job("import", job_id, timeout=timeout, poll_interval=poll_interval)
+        if not wait_for_transcript or not transcript_is_running(result):
+            return result
+        while time.monotonic() + poll_interval <= deadline:
+            self._sleep(poll_interval)
+            if self.get_job("transcribe", result.transcript_job_id).is_done:  # type: ignore[arg-type]
+                return refreshed_import(self.get_import(job_id), result)
+        return result
 
     def import_media(
-        self, url: str, *, timeout: float = DEFAULT_WAIT_TIMEOUT, poll_interval: float = DEFAULT_POLL_INTERVAL, **options: Any
+        self,
+        url: str,
+        *,
+        timeout: float = DEFAULT_WAIT_TIMEOUT,
+        poll_interval: float = DEFAULT_POLL_INTERVAL,
+        wait_for_transcript: bool = True,
+        **options: Any,
     ) -> ImportResult:
-        """Download the media and wait. ``result.media_url`` is a signed link valid for 7 days."""
+        """Download the media and wait. ``result.media_url`` is a signed link valid for 7 days.
+        With ``include_transcript=True`` it also waits for the transcript, as ``wait_for_import`` does."""
         job = self.start_import(url, **options)
-        return self.wait_for_import(job.job_id, timeout=timeout, poll_interval=poll_interval)
+        return self.wait_for_import(job.job_id, timeout=timeout, poll_interval=poll_interval, wait_for_transcript=wait_for_transcript)
 
     # -- transcribe ------------------------------------------------------
 
@@ -338,14 +369,35 @@ class AsyncImportly:
     async def get_import(self, job_id: str) -> JobStatus:
         return await self.get_job("import", job_id)
 
-    async def wait_for_import(self, job_id: str, **wait: Any) -> ImportResult:
-        return await self.wait_for_job("import", job_id, **wait)
+    async def wait_for_import(
+        self,
+        job_id: str,
+        *,
+        timeout: float = DEFAULT_WAIT_TIMEOUT,
+        poll_interval: float = DEFAULT_POLL_INTERVAL,
+        wait_for_transcript: bool = True,
+    ) -> ImportResult:
+        deadline = time.monotonic() + timeout
+        result: ImportResult = await self.wait_for_job("import", job_id, timeout=timeout, poll_interval=poll_interval)
+        if not wait_for_transcript or not transcript_is_running(result):
+            return result
+        while time.monotonic() + poll_interval <= deadline:
+            await self._sleep(poll_interval)
+            if (await self.get_job("transcribe", result.transcript_job_id)).is_done:  # type: ignore[arg-type]
+                return refreshed_import(await self.get_import(job_id), result)
+        return result
 
     async def import_media(
-        self, url: str, *, timeout: float = DEFAULT_WAIT_TIMEOUT, poll_interval: float = DEFAULT_POLL_INTERVAL, **options: Any
+        self,
+        url: str,
+        *,
+        timeout: float = DEFAULT_WAIT_TIMEOUT,
+        poll_interval: float = DEFAULT_POLL_INTERVAL,
+        wait_for_transcript: bool = True,
+        **options: Any,
     ) -> ImportResult:
         job = await self.start_import(url, **options)
-        return await self.wait_for_import(job.job_id, timeout=timeout, poll_interval=poll_interval)
+        return await self.wait_for_import(job.job_id, timeout=timeout, poll_interval=poll_interval, wait_for_transcript=wait_for_transcript)
 
     async def start_transcription(self, url: str, **options: Any) -> QueuedJob:
         return await self._start("transcribe", url, options)

@@ -174,6 +174,17 @@ class ImportResult:
     ``cost_in_dollars`` is the download; ``total_cost_in_dollars`` adds the
     transcript, if there is one. ``video_quality`` and ``requested_video_quality``
     are set only when ``fit_quality_to_balance`` lowered the quality.
+
+    With ``include_transcript=True``, ``transcript_status`` says where the transcript is:
+
+    - ``"completed"``: ``transcript`` has it.
+    - ``"running"``: the file is ready but the transcript isn't yet. ``wait_for_import``
+      and ``import_media`` keep waiting for it within their ``timeout``; when that runs out
+      first, poll ``wait_for_import(job_id)`` again or ``wait_for_transcription(transcript_job_id)``.
+    - ``"skipped"``: no transcript, at no charge; ``transcript_skipped_reason`` says why.
+
+    ``transcript_job_id`` is the transcription job behind it, when one ran. Without
+    ``include_transcript`` all four are ``None``.
     """
 
     media_url: Optional[str] = None
@@ -192,6 +203,8 @@ class ImportResult:
     requested_video_quality: Optional[str] = None
     transcript: Optional[Transcript] = None
     transcript_skipped_reason: Optional[str] = None
+    transcript_status: Optional[str] = None
+    transcript_job_id: Optional[str] = None
     s3_storage: Optional[S3Location] = None
     s3_storage_error: Optional[str] = None
     raw: Dict[str, Any] = field(default_factory=dict, repr=False)
@@ -201,10 +214,16 @@ class ImportResult:
         transcript_data = data.get("transcript")
         transcript: Optional[Transcript] = None
         skipped: Optional[str] = None
+        transcript_status: Optional[str] = None
+        transcript_job_id: Optional[str] = None
         if isinstance(transcript_data, Mapping):
-            if transcript_data.get("status") == "skipped":
+            # A finished transcript may come without a status (the API added it to running and skipped first).
+            transcript_status = str(transcript_data.get("status") or ("completed" if "text" in transcript_data else "")) or None
+            job_id = transcript_data.get("transcribeJobId")
+            transcript_job_id = str(job_id) if job_id else None
+            if transcript_status == "skipped":
                 skipped = str(transcript_data.get("reason") or "skipped")
-            elif "text" in transcript_data:
+            elif transcript_status == "completed" and "text" in transcript_data:
                 transcript = Transcript.from_dict(transcript_data)
         s3 = data.get("s3Storage")
         return cls(
@@ -224,6 +243,8 @@ class ImportResult:
             requested_video_quality=data.get("requestedVideoQuality"),
             transcript=transcript,
             transcript_skipped_reason=skipped,
+            transcript_status=transcript_status,
+            transcript_job_id=transcript_job_id,
             s3_storage=S3Location.from_dict(s3) if isinstance(s3, Mapping) else None,
             s3_storage_error=data.get("s3StorageError"),
             raw=dict(data),
