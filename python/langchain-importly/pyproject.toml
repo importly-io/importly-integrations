@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "langchain-importly"
-version = "0.1.1"
+version = "0.2.0"
 description = "LangChain document loader for video and audio links (YouTube, TikTok, podcasts and more) via the Importly API. Works from servers where downloads get blocked."
 readme = "README.md"
 requires-python = ">=3.10,<4.0"
@@ -20,7 +20,7 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
-  "importly>=0.1.1,<0.2",
+  "importly>=0.2.0,<0.3",
   "langchain-core>=0.3.0,<2.0",
 ]
 

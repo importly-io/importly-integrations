@@ -84,12 +84,18 @@ class ImportlyLoader(BaseLoader):
         chunk_size_seconds: Window length for ``"chunks"``.
         language: Two-letter language code, e.g. ``"es"``. Picks the caption
             track, or is sent to speech-to-text.
-        mode: Where transcripts come from. ``"auto"``: the captions, or built-in
-            speech-to-text (billed per minute) when a link has none. ``"captions"``:
-            captions only. ``"ai"``: always speech-to-text. Default: captions only,
-            or speech-to-text for every link when ``provider`` is set.
-        provider: Speech-to-text provider (``"importly"`` is built in). Without
-            ``mode``, setting it skips captions and transcribes every link.
+        mode: Where transcripts come from. ``"auto"`` (the API's default when
+            this is ``None``): the captions ($0.003 per link), or built-in
+            speech-to-text ($0.01 per minute) when a link has none.
+            ``"captions"``: captions only, never speech-to-text; links without
+            captions raise ``importly.TranscriptionProviderRequiredError``.
+            ``"ai"``: always speech-to-text.
+        speaker_labels: Label who is speaking. Each ``"segments"`` Document gets
+            a ``speaker`` (``"A"``, ``"B"``, ...) and each ``"chunks"`` Document
+            a ``speakers`` string (``"A, B"``). Always uses speech-to-text (not with
+            ``mode="captions"``).
+        speakers_expected: With ``speaker_labels``, how many people speak, when
+            you know it.
         max_cost_dollars: Cap per link for speech-to-text.
         include_metadata: Also fetch title, duration and thumbnail (one basic
             metadata call per link).
@@ -109,7 +115,8 @@ class ImportlyLoader(BaseLoader):
         chunk_size_seconds: float = 120,
         language: Optional[str] = None,
         mode: Optional[TranscriptMode] = None,
-        provider: Optional[str] = None,
+        speaker_labels: bool = False,
+        speakers_expected: Optional[int] = None,
         max_cost_dollars: Optional[float] = None,
         include_metadata: bool = True,
         continue_on_failure: bool = False,
@@ -133,7 +140,8 @@ class ImportlyLoader(BaseLoader):
         self.chunk_size_seconds = chunk_size_seconds
         self.language = language
         self.mode = mode
-        self.provider = provider
+        self.speaker_labels = speaker_labels
+        self.speakers_expected = speakers_expected
         self.max_cost_dollars = max_cost_dollars
         self.include_metadata = include_metadata
         self.continue_on_failure = continue_on_failure
@@ -146,7 +154,13 @@ class ImportlyLoader(BaseLoader):
     # -- shared -------------------------------------------------------------
 
     def _transcribe_options(self) -> Dict[str, Any]:
-        return {"mode": self.mode, "language": self.language, "provider": self.provider, "max_cost_dollars": self.max_cost_dollars}
+        return {
+            "mode": self.mode,
+            "language": self.language,
+            "speaker_labels": True if self.speaker_labels else None,
+            "speakers_expected": self.speakers_expected,
+            "max_cost_dollars": self.max_cost_dollars,
+        }
 
     def _documents(self, url: str, job_id: str, transcript: Transcript, basic: Optional[BasicMetadata]) -> List[Document]:
         if not transcript.text.strip():
@@ -169,17 +183,23 @@ class ImportlyLoader(BaseLoader):
 
         if self.transcript_format == "text":
             return [Document(page_content=transcript.text, metadata=base)]
+        pieces: List[Tuple[int, float, float, str, Dict[str, Any]]]
         if self.transcript_format == "segments":
-            pieces: List[Tuple[int, float, float, str]] = [
-                (i, s.start, s.end, s.text) for i, s in enumerate(transcript.segments)
+            pieces = [
+                (i, s.start, s.end, s.text, {"speaker": s.speaker} if s.speaker is not None else {})
+                for i, s in enumerate(transcript.segments)
             ]
         else:
-            pieces = [(c.index, c.start, c.end, c.text) for c in transcript.chunks(self.chunk_size_seconds)]
+            pieces = [
+                (c.index, c.start, c.end, c.text, {"speakers": ", ".join(c.speakers)} if c.speakers else {})
+                for c in transcript.chunks(self.chunk_size_seconds)
+            ]
         return [
             Document(
                 page_content=text,
                 metadata={
                     **base,
+                    **extra,
                     "chunk_index": index,
                     "start_seconds": start,
                     "end_seconds": end,
@@ -187,7 +207,7 @@ class ImportlyLoader(BaseLoader):
                     "end_timestamp": format_timestamp(end),
                 },
             )
-            for index, start, end, text in pieces
+            for index, start, end, text, extra in pieces
             if text.strip()
         ]
 

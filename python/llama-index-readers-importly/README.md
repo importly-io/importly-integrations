@@ -18,8 +18,7 @@ from llama_index.readers.importly import ImportlyReader
 reader = ImportlyReader(
     transcript_format="chunks",
     chunk_size_seconds=60,
-    mode="auto",  # captions when the video has them, speech-to-text when it doesn't
-    max_cost_dollars=0.10,
+    max_cost_dollars=0.10,  # captions when the video has them, speech-to-text (capped) when it doesn't
 )
 documents = reader.load_data(
     [
@@ -37,7 +36,7 @@ for node in response.source_nodes:
     print(node.metadata["title"], node.metadata["start_timestamp"])
 ```
 
-Document metadata: `url`, `title`, `duration`, `language`, `thumbnail`, `transcript_source`, `job_id`, and for `"chunks"` / `"segments"` also `chunk_index`, `start_seconds`, `end_seconds`, `start_timestamp`, `end_timestamp`. Ids are stable (`<url>#t=<start>`), so re-loading a link updates the same nodes. Bookkeeping keys are excluded from what the LLM and the embedding model see.
+Document metadata: `url`, `title`, `duration`, `language`, `thumbnail`, `transcript_source`, `job_id`, and for `"chunks"` / `"segments"` also `chunk_index`, `start_seconds`, `end_seconds`, `start_timestamp`, `end_timestamp` (plus `speakers` / `speaker` with `speaker_labels`). Ids are stable (`<url>#t=<start>`), so re-loading a link updates the same nodes. Bookkeeping keys are excluded from what the LLM and the embedding model see.
 
 ## Options
 
@@ -46,15 +45,16 @@ Document metadata: `url`, `title`, `duration`, `language`, `thumbnail`, `transcr
 | `transcript_format` | `"text"` | `"text"` (one Document per link), `"chunks"` (~`chunk_size_seconds` windows) or `"segments"` |
 | `chunk_size_seconds` | `120` | Window length for `"chunks"`; segments are never split |
 | `language` | captions' default | Two-letter code, e.g. `"es"` |
-| `mode` | `None` (captions only) | `"auto"`: captions, and speech-to-text (billed per minute) only for media without them. `"captions"`: never speech-to-text. `"ai"`: always speech-to-text |
-| `provider` | `None` | Speech-to-text provider. Set without `mode`, it runs speech-to-text on every link, even ones with captions |
+| `mode` | `None` (the API's `"auto"`) | `"auto"`: captions, and speech-to-text (billed per minute) only for media without them. `"captions"`: never speech-to-text. `"ai"`: always speech-to-text |
+| `speaker_labels` | `False` | Who said what: `"segments"` Documents get a `speaker` (`"A"`, `"B"`, ...), `"chunks"` Documents a `speakers` string (`"A, B"`). Always uses speech-to-text |
+| `speakers_expected` | `None` | With `speaker_labels`, how many people speak, when you know it |
 | `max_cost_dollars` | `None` | Cap per link; a link that would cost more fails with its price instead of running |
 | `include_metadata` | `True` | Adds `title` and `thumbnail` (one extra $0.003 call per link) |
 | `continue_on_failure` | `False` | Log and skip failing links instead of raising |
 | `max_concurrency` | `4` | Links processed at once in `aload_data` |
 | `api_key` | `IMPORTLY_API_KEY` | Never serialized with the reader |
 
-Transcripts from captions cost $0.003 per link, speech-to-text $0.01 a minute. Without `mode="auto"`, media without captions raises `importly.TranscriptionProviderRequiredError` with a price quote. A link with no speech at all returns no Document and logs a warning.
+Transcripts from captions cost $0.003 per link, speech-to-text $0.01 a minute. By default, media without captions is transcribed with speech-to-text. To never pay for it, set `mode="captions"`: media without captions then raises `importly.TranscriptionProviderRequiredError` with a price quote. A link with no speech at all returns no Document and logs a warning.
 
 Need the file or full metadata too? The same key works with the [`importly`](https://pypi.org/project/importly/) SDK.
 

@@ -24,6 +24,6 @@ def test_live_basic_metadata_and_transcript():
     with Importly() as client:
         basic = client.basic_metadata(URL, timeout=120)
         assert basic.title
-        transcript = client.transcribe(URL, timeout=300)
+        transcript = client.transcribe(URL, mode="captions", timeout=300)
         assert transcript.text
         assert transcript.segments

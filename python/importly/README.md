@@ -26,13 +26,26 @@ for chunk in transcript.chunks(120):
     print(chunk.start_timestamp, chunk.text[:80])
 ```
 
-By default the transcript comes from the media's captions. If there are none, `transcribe` raises `TranscriptionProviderRequiredError` with a `quote`. To get a transcript for any video in one call, pass `mode="auto"`: captions when there are some, built-in speech-to-text when there aren't, capped by `max_cost_dollars`:
+By default (`mode="auto"`) the transcript comes from the media's captions ($0.003), and when there are none, from built-in speech-to-text ($0.01 per media minute), so one call gets a transcript for any video. Cap what speech-to-text may cost with `max_cost_dollars`:
 
 ```python
-transcript = client.transcribe(url, mode="auto", max_cost_dollars=0.50)
+transcript = client.transcribe(url, max_cost_dollars=0.50)
+print(transcript.source)  # "platform_captions" or "importly" (speech-to-text)
 ```
 
-`mode="ai"` always uses speech-to-text; `provider="importly"` does the same without `mode`.
+To never pay for speech-to-text, pass `mode="captions"`: media without captions then raises `TranscriptionProviderRequiredError` with a price `quote`, and nothing is charged. `mode="ai"` always uses speech-to-text.
+
+### Who said what
+
+`speaker_labels=True` labels every segment with a speaker (`"A"`, `"B"`, ...). Captions don't say who is speaking, so this always uses speech-to-text, at the same $0.01 per minute. Pass `speakers_expected` when you know how many people speak:
+
+```python
+transcript = client.transcribe(podcast_url, speaker_labels=True, speakers_expected=2, max_cost_dollars=1)
+for segment in transcript.segments:
+    print(segment.speaker, segment.text)
+```
+
+`language="es"` picks the caption track, or tells speech-to-text the language (English when you leave it out).
 
 ## File
 
@@ -45,7 +58,18 @@ result = client.import_media(
 print(result.media_url)  # signed download link, valid for 7 days
 ```
 
-Audio only: `include_video=False`. Copy straight to your own S3-compatible bucket: `store=True` (set up your bucket in the dashboard first).
+`result.mime_type`, `result.filename`, `result.video_codec` and `result.audio_codec` describe the file you got.
+
+Audio only: `include_video=False`. You get an mp3 by default; `audio_format` picks another: `"original"` (the source's own audio, not re-encoded: fastest, usually the smallest), `"m4a"`, `"opus"`, `"wav"` or `"flac"`. The price is the same whatever the format.
+
+```python
+audio = client.import_media(url, include_video=False, audio_format="original")
+print(audio.mime_type, audio.filename)  # e.g. audio/mp4 Me at the zoo.m4a
+```
+
+The file and its transcript in one job: `include_transcript=True`, with `transcript_mode`, `transcript_language`, `transcript_speaker_labels` and `transcript_speakers_expected` working like the `transcribe` options above. With `transcript_mode="captions"` and no captions, the import still succeeds and `result.transcript_skipped_reason` says why. `max_cost_dollars` caps the download and the transcript together; `result.total_cost_in_dollars` is what the job cost.
+
+Copy straight to your own S3-compatible bucket: `store=True` (set up your bucket in the dashboard first).
 
 ## Metadata
 
@@ -72,7 +96,7 @@ async def main(urls):
 Every job runs in the background. The one-call helpers above poll until it's done. In a web app, start the job with a `webhook_url` and handle the result when it arrives:
 
 ```python
-job = client.start_transcription(url, mode="auto", webhook_url="https://your-app.com/webhooks/importly")
+job = client.start_transcription(url, webhook_url="https://your-app.com/webhooks/importly")
 save(job.job_id)
 ```
 
@@ -117,11 +141,20 @@ You can also do it in steps yourself: `start_import` / `get_import` / `wait_for_
 | `RateLimitError` (429) | Over the hourly limit (`retry_after` seconds) | Retried automatically when the wait is under a minute |
 | `InternalServerError` (5xx) | Something broke on Importly's side | Status calls are retried; job starts are not, so they can't start twice |
 | `JobFailedError` | The job ran and failed, e.g. `INVALID_URL` for a site that isn't supported, `VIDEO_UNAVAILABLE`, `MAX_COST_EXCEEDED` (`.code`, `.documentation_url`, `.retryable`) | See the linked page |
-| `TranscriptionProviderRequiredError` | No captions, and no `mode="auto"` or `provider` (`.quote`) | Retry with `mode="auto"` |
+| `TranscriptionProviderRequiredError` | `mode="captions"` and the media has no captions (`.quote`) | Retry with `mode="auto"` or `"ai"` |
 | `JobTimeoutError` | Still running when `timeout` ran out | Poll later or use a webhook |
 | `APIConnectionError` | No response from the API (DNS, TLS, network) | Retry later |
 
-All of them inherit from `ImportlyError`.
+All of them inherit from `ImportlyError`. A wrong or removed keyword option raises `TypeError` before anything is sent.
+
+## Upgrading from 0.1
+
+0.2.0 follows the API's changes:
+
+- Speech-to-text with your own provider key is gone. `api_key`, `provider_options`, `transcript_api_key` and `transcript_options` raise `TypeError`, and `provider` / `transcript_provider` other than `"importly"` raise `ValueError`. Remove them: built-in speech-to-text needs no key.
+- `provider="importly"` and `transcript_provider="importly"` still work but are deprecated: use `mode="ai"` / `transcript_mode="ai"`.
+- The default is now `mode="auto"`: media without captions is transcribed with speech-to-text ($0.01 per minute) instead of raising `TranscriptionProviderRequiredError`. Pass `mode="captions"` to keep the old behaviour.
+- New: `speaker_labels`, `speakers_expected`, `transcript_mode`, `transcript_speaker_labels`, `transcript_speakers_expected`, `audio_format`; `segment.speaker`, `transcript.speakers`, `transcript.caption_kind`, `result.mime_type`, `result.video_codec`, `result.audio_codec`, `result.total_cost_in_dollars`.
 
 ## Pricing
 

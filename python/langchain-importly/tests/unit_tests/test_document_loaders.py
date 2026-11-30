@@ -72,8 +72,8 @@ def test_segments_format():
 
 def test_options_are_sent_and_metadata_can_be_skipped():
     api = fake_api()
-    ImportlyLoader([URL2], language="es", provider="importly", max_cost_dollars=0.5, include_metadata=False, client=sync_client(api)).load()
-    assert api.json_body(0) == {"url": URL2, "language": "es", "provider": "importly", "maxCostDollars": 0.5}
+    ImportlyLoader([URL2], language="es", mode="ai", max_cost_dollars=0.5, include_metadata=False, client=sync_client(api)).load()
+    assert api.json_body(0) == {"url": URL2, "language": "es", "mode": "ai", "maxCostDollars": 0.5}
     assert not api.calls("POST", "/metadata/basic")
 
 
@@ -169,3 +169,36 @@ def test_media_without_speech_gives_no_documents_and_a_warning(caplog, transcrip
         docs = ImportlyLoader(URL, transcript_format=transcript_format, include_metadata=False, client=sync_client(api)).load()
     assert docs == []
     assert "No speech found" in caplog.text
+
+
+SPEAKER_RESULT = {
+    **TRANSCRIPT_RESULT,
+    "source": "importly",
+    "data": {
+        "segments": [
+            {"start": 0.5, "end": 2.1, "text": "Thanks for coming on the show.", "speaker": "A"},
+            {"start": 2.6, "end": 3.7, "text": "Happy to be here.", "speaker": "B"},
+        ]
+    },
+}
+
+
+def test_speaker_labels_are_sent_and_land_in_metadata():
+    api = fake_api(transcribe_status=[ok({"jobId": "t1", "status": "completed", "result": SPEAKER_RESULT})])
+    loader = ImportlyLoader(URL2, transcript_format="segments", speaker_labels=True, speakers_expected=2, include_metadata=False, client=sync_client(api))
+    docs = loader.load()
+    assert api.json_body(0) == {"url": URL2, "speakerLabels": True, "speakersExpected": 2}
+    assert [d.metadata["speaker"] for d in docs] == ["A", "B"]
+    chunks = ImportlyLoader(URL2, transcript_format="chunks", speaker_labels=True, include_metadata=False, client=sync_client(api)).load()
+    assert chunks[0].metadata["speakers"] == "A, B"
+
+
+def test_no_speaker_keys_without_speaker_labels():
+    docs = ImportlyLoader(URL, transcript_format="segments", client=sync_client(fake_api())).load()
+    assert "speaker" not in docs[0].metadata
+    assert "speakers" not in ImportlyLoader(URL, transcript_format="chunks", client=sync_client(fake_api())).load()[0].metadata
+
+
+def test_own_key_provider_option_is_gone():
+    with pytest.raises(TypeError):
+        ImportlyLoader(URL, provider="deepgram")  # type: ignore[call-arg]

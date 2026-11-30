@@ -139,10 +139,20 @@ class Importly:
 
     def start_import(self, url: str, **options: Any) -> QueuedJob:
         """Queue a download. Options: ``include_video``, ``include_audio``, ``video_quality``,
-        ``audio_quality``, ``compatible_codecs``, ``max_cost_dollars``, ``fit_quality_to_balance``, ``webhook_url``, ``include_transcript``,
-        ``transcript_provider``, ``transcript_api_key``, ``transcript_language``,
-        ``transcript_options``, ``store``, ``storage_path``, ``storage_filename``,
-        ``storage_bucket``, ``storage_class``."""
+        ``audio_quality``, ``audio_format``, ``compatible_codecs``, ``max_cost_dollars``,
+        ``fit_quality_to_balance``, ``webhook_url``, ``include_transcript``, ``transcript_mode``,
+        ``transcript_language``, ``transcript_speaker_labels``, ``transcript_speakers_expected``,
+        ``store``, ``storage_path``, ``storage_filename``, ``storage_bucket``, ``storage_class``.
+
+        ``audio_format`` (``original``, ``mp3`` (default), ``m4a``, ``opus``, ``wav``, ``flac``) is for
+        audio-only imports (``include_video=False``); ``original`` keeps the source's audio as it is.
+        The price is the same whatever the format: $0.002 per MB downloaded from the source.
+
+        With ``include_transcript=True``, ``transcript_mode`` picks the source: ``auto`` (the default)
+        uses the captions ($0.003) and falls back to built-in speech-to-text ($0.01 per minute) when
+        there are none; ``captions`` never runs speech-to-text (no captions: the import still succeeds
+        with ``transcript_skipped_reason`` set, at no charge); ``ai`` always runs it.
+        ``max_cost_dollars`` caps the whole job, transcript included."""
         return self._start("import", url, options)
 
     def get_import(self, job_id: str) -> JobStatus:
@@ -161,10 +171,20 @@ class Importly:
     # -- transcribe ------------------------------------------------------
 
     def start_transcription(self, url: str, **options: Any) -> QueuedJob:
-        """Queue a transcription. Options: ``mode`` (``auto``, ``captions``, ``ai``), ``wait``
-        (seconds, or ``True`` for 30), ``language``, ``provider`` (``importly``, ``assemblyai``,
-        ``deepgram``, ``openai``), ``api_key``, ``provider_options``, ``max_cost_dollars``,
-        ``webhook_url``. Without ``mode`` or ``provider`` it uses the media's captions.
+        """Queue a transcription. Options: ``mode``, ``language``, ``speaker_labels``,
+        ``speakers_expected``, ``max_cost_dollars``, ``wait`` (seconds up to 60, or ``True`` for 30),
+        ``webhook_url``.
+
+        ``mode="auto"`` (the default) uses the media's captions ($0.003) and falls back to built-in
+        speech-to-text ($0.01 per media minute) when there are none. ``mode="captions"`` never runs
+        speech-to-text, so it never costs more than $0.003: media without captions fails with
+        ``TranscriptionProviderRequiredError`` and a price ``quote``, at no charge. ``mode="ai"``
+        always runs speech-to-text. ``max_cost_dollars`` caps what speech-to-text may cost.
+
+        ``speaker_labels=True`` gives every segment a ``speaker`` (``"A"``, ``"B"``, ...). Captions
+        don't say who is speaking, so it always uses speech-to-text (with ``mode="captions"`` the API
+        returns a 400); ``speakers_expected`` is the number of speakers, when you know it.
+
         With ``wait``, a job that finished in time comes back with ``status`` ``completed``
         or ``failed`` and the result in ``raw``."""
         return self._start("transcribe", url, options)
@@ -178,8 +198,9 @@ class Importly:
     def transcribe(
         self, url: str, *, timeout: float = DEFAULT_WAIT_TIMEOUT, poll_interval: float = DEFAULT_POLL_INTERVAL, **options: Any
     ) -> Transcript:
-        """Transcribe and wait. Raises ``TranscriptionProviderRequiredError`` (with a ``quote``)
-        when the media has no captions and neither ``mode="auto"`` nor ``provider`` was set."""
+        """Transcribe and wait. Takes the options of ``start_transcription``. With
+        ``mode="captions"``, raises ``TranscriptionProviderRequiredError`` (with a ``quote``)
+        when the media has no captions."""
         job = self.start_transcription(url, **options)
         if job.status in FINAL_STATUSES:
             return result_or_raise(status_or_raise("transcribe", job.job_id, job.raw))

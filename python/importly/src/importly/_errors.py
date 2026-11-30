@@ -147,10 +147,11 @@ class JobFailedError(ImportlyError):
 
 
 class TranscriptionProviderRequiredError(JobFailedError):
-    """The media has no captions and no speech-to-text provider was set.
+    """``mode="captions"`` was set and the media has no captions. Nothing is charged.
 
-    ``quote`` holds what built-in speech-to-text (``provider="importly"``) would
-    cost, when the duration is known.
+    ``quote`` holds what built-in speech-to-text would cost (``estimatedMinutes``,
+    ``estimatedCostDollars``), when the duration is known. Retry with
+    ``mode="auto"`` (the default) or ``mode="ai"`` to transcribe the audio.
     """
 
     @property

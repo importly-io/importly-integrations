@@ -48,10 +48,18 @@ class TranscriptSegment:
     start: float
     end: float
     text: str
+    speaker: Optional[str] = None
+    """Who is speaking (``"A"``, ``"B"``, ...), only when the request set speaker labels."""
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "TranscriptSegment":
-        return cls(start=float(data.get("start") or 0), end=float(data.get("end") or 0), text=str(data.get("text") or ""))
+        speaker = data.get("speaker")
+        return cls(
+            start=float(data.get("start") or 0),
+            end=float(data.get("end") or 0),
+            text=str(data.get("text") or ""),
+            speaker=str(speaker) if speaker is not None else None,
+        )
 
 
 @dataclass(frozen=True)
@@ -62,6 +70,8 @@ class TranscriptChunk:
     start: float
     end: float
     text: str
+    speakers: List[str] = field(default_factory=list)
+    """Speakers in this chunk, in order of first appearance (empty without speaker labels)."""
 
     @property
     def start_timestamp(self) -> str:
@@ -74,10 +84,15 @@ class TranscriptChunk:
 
 @dataclass(frozen=True)
 class Transcript:
-    """A finished transcription: full text plus timestamped segments."""
+    """A finished transcription: full text plus timestamped segments.
+
+    ``source`` is ``"platform_captions"`` or ``"importly"`` (built-in speech-to-text).
+    ``caption_kind`` is ``"manual"`` or ``"auto"`` for captions.
+    """
 
     text: str
     source: Optional[str] = None
+    caption_kind: Optional[str] = None
     language: Optional[str] = None
     duration: Optional[float] = None
     segments: List[TranscriptSegment] = field(default_factory=list)
@@ -91,6 +106,7 @@ class Transcript:
         return cls(
             text=str(data.get("text") or ""),
             source=data.get("source"),
+            caption_kind=data.get("captionKind"),
             language=data.get("language"),
             duration=_float(data.get("duration")),
             segments=[TranscriptSegment.from_dict(s) for s in (segments or []) if isinstance(s, Mapping)],
@@ -124,7 +140,20 @@ class Transcript:
     @staticmethod
     def _chunk(index: int, segments: List[TranscriptSegment]) -> TranscriptChunk:
         text = " ".join(s.text.strip() for s in segments if s.text.strip())
-        return TranscriptChunk(index=index, start=segments[0].start, end=segments[-1].end, text=text)
+        speakers: List[str] = []
+        for s in segments:
+            if s.speaker is not None and s.speaker not in speakers:
+                speakers.append(s.speaker)
+        return TranscriptChunk(index=index, start=segments[0].start, end=segments[-1].end, text=text, speakers=speakers)
+
+    @property
+    def speakers(self) -> List[str]:
+        """Speakers labelled in the segments, in order of first appearance (empty without speaker labels)."""
+        seen: List[str] = []
+        for s in self.segments:
+            if s.speaker is not None and s.speaker not in seen:
+                seen.append(s.speaker)
+        return seen
 
 
 @dataclass(frozen=True)
@@ -140,16 +169,27 @@ class S3Location:
 
 @dataclass(frozen=True)
 class ImportResult:
-    """A finished import: a signed download link (valid 7 days) and file details."""
+    """A finished import: a signed download link (valid 7 days) and file details.
+
+    ``cost_in_dollars`` is the download; ``total_cost_in_dollars`` adds the
+    transcript, if there is one. ``video_quality`` and ``requested_video_quality``
+    are set only when ``fit_quality_to_balance`` lowered the quality.
+    """
 
     media_url: Optional[str] = None
     title: Optional[str] = None
     duration: Optional[float] = None
     thumbnail_url: Optional[str] = None
     filename: Optional[str] = None
+    mime_type: Optional[str] = None
     file_size_bytes: Optional[int] = None
     downloaded_bytes: Optional[int] = None
+    video_codec: Optional[str] = None
+    audio_codec: Optional[str] = None
     cost_in_dollars: Optional[float] = None
+    total_cost_in_dollars: Optional[float] = None
+    video_quality: Optional[str] = None
+    requested_video_quality: Optional[str] = None
     transcript: Optional[Transcript] = None
     transcript_skipped_reason: Optional[str] = None
     s3_storage: Optional[S3Location] = None
@@ -173,9 +213,15 @@ class ImportResult:
             duration=_float(data.get("duration")),
             thumbnail_url=data.get("thumbnailUrl"),
             filename=data.get("filename"),
+            mime_type=data.get("mimeType"),
             file_size_bytes=_int(data.get("fileSizeBytes")),
             downloaded_bytes=_int(data.get("downloadedBytes")),
+            video_codec=data.get("videoCodec"),
+            audio_codec=data.get("audioCodec"),
             cost_in_dollars=_float(data.get("costInDollars")),
+            total_cost_in_dollars=_float(data.get("totalCostInDollars")),
+            video_quality=data.get("videoQuality"),
+            requested_video_quality=data.get("requestedVideoQuality"),
             transcript=transcript,
             transcript_skipped_reason=skipped,
             s3_storage=S3Location.from_dict(s3) if isinstance(s3, Mapping) else None,

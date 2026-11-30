@@ -66,8 +66,8 @@ def test_chunks_with_timestamps_and_stable_ids():
 
 def test_single_string_url_and_options():
     api = fake_api()
-    ImportlyReader(language="es", provider="importly", include_metadata=False, client=sync_client(api)).load_data(URL2)  # type: ignore[arg-type]
-    assert api.json_body(0) == {"url": URL2, "language": "es", "provider": "importly"}
+    ImportlyReader(language="es", mode="ai", include_metadata=False, client=sync_client(api)).load_data(URL2)  # type: ignore[arg-type]
+    assert api.json_body(0) == {"url": URL2, "language": "es", "mode": "ai"}
     assert not api.calls("POST", "/metadata/basic")
 
 
@@ -129,3 +129,37 @@ async def test_aload_data_keeps_order():
 def test_live():
     docs = ImportlyReader(transcript_format="chunks", chunk_size_seconds=30, timeout=300).load_data([os.environ.get("IMPORTLY_LIVE_TEST_URL", URL)])
     assert docs and docs[0].metadata.get("title")
+
+
+SPEAKER_RESULT = {
+    **TRANSCRIPT_RESULT,
+    "source": "importly",
+    "data": {
+        "segments": [
+            {"start": 0.5, "end": 2.1, "text": "Thanks for coming on the show.", "speaker": "A"},
+            {"start": 2.6, "end": 3.7, "text": "Happy to be here.", "speaker": "B"},
+        ]
+    },
+}
+
+
+def test_speaker_labels_are_sent_and_land_in_metadata():
+    api = fake_api()
+    api.routes[("GET", "/transcribe/status")] = [ok({"jobId": "t1", "status": "completed", "result": SPEAKER_RESULT})]
+    reader = ImportlyReader(transcript_format="segments", speaker_labels=True, speakers_expected=2, include_metadata=False, client=sync_client(api))
+    docs = reader.load_data([URL2])
+    assert api.json_body(0) == {"url": URL2, "speakerLabels": True, "speakersExpected": 2}
+    assert [d.metadata["speaker"] for d in docs] == ["A", "B"]
+    chunks = ImportlyReader(transcript_format="chunks", speaker_labels=True, include_metadata=False, client=sync_client(api)).load_data([URL2])
+    assert chunks[0].metadata["speakers"] == "A, B"
+
+
+def test_no_speaker_keys_without_speaker_labels():
+    docs = ImportlyReader(transcript_format="segments", client=sync_client(fake_api())).load_data([URL])
+    assert "speaker" not in docs[0].metadata
+
+
+@pytest.mark.parametrize("provider", ["deepgram", "importly"])
+def test_own_key_provider_option_is_gone(provider):
+    with pytest.raises(TypeError, match="provider was removed"):
+        ImportlyReader(provider=provider)

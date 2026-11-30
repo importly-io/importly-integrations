@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import warnings
 from typing import Any, Dict, Mapping, Optional, Tuple
 
 import httpx
@@ -34,15 +35,17 @@ _IMPORT_FIELDS = {
     "include_audio": "includeAudio",
     "video_quality": "videoQuality",
     "audio_quality": "audioQuality",
+    "audio_format": "audioFormat",
     "compatible_codecs": "compatibleCodecs",
     "max_cost_dollars": "maxCostDollars",
     "fit_quality_to_balance": "fitQualityToBalance",
     "webhook_url": "webhookUrl",
     "include_transcript": "includeTranscript",
-    "transcript_provider": "transcriptProvider",
-    "transcript_api_key": "transcriptApiKey",
+    "transcript_mode": "transcriptMode",
     "transcript_language": "transcriptLanguage",
-    "transcript_options": "transcriptOptions",
+    "transcript_speaker_labels": "transcriptSpeakerLabels",
+    "transcript_speakers_expected": "transcriptSpeakersExpected",
+    "transcript_provider": "transcriptProvider",  # deprecated alias, "importly" only
     "store": "store",
     "storage_path": "storagePath",
     "storage_filename": "storageFilename",
@@ -54,9 +57,9 @@ _TRANSCRIBE_FIELDS = {
     "mode": "mode",
     "wait": "wait",
     "language": "language",
-    "provider": "provider",
-    "api_key": "apiKey",
-    "provider_options": "providerOptions",
+    "speaker_labels": "speakerLabels",
+    "speakers_expected": "speakersExpected",
+    "provider": "provider",  # deprecated alias, "importly" only
     "max_cost_dollars": "maxCostDollars",
     "webhook_url": "webhookUrl",
 }
@@ -71,16 +74,51 @@ FIELDS_BY_TYPE = {
 }
 
 
+# Options for speech-to-text with your own provider key, removed in 0.2.0 (the API turns them down with a 400).
+_REMOVED_OPTIONS = {
+    "import": ("transcript_api_key", "transcript_options"),
+    "transcribe": ("api_key", "provider_options"),
+}
+
+# Deprecated: the only value left is "importly", which means mode "ai".
+_DEPRECATED_PROVIDER = {"import": ("transcript_provider", "transcript_mode"), "transcribe": ("provider", "mode")}
+
+
+def _removed_option_message(name: str, mode_option: str) -> str:
+    return (
+        f"{name} was removed in importly 0.2.0: speech-to-text with your own provider key is no longer supported. "
+        f"Remove it. Built-in speech-to-text needs no key: it runs when the media has no captions "
+        f"({mode_option}=\"auto\", the default), or always with {mode_option}=\"ai\"."
+    )
+
+
 def build_body(job_type: str, url: str, options: Mapping[str, Any]) -> Dict[str, Any]:
     """Turn snake_case keyword options into the API's camelCase JSON body.
 
     ``None`` values are left out so the API's defaults apply. Unknown options
-    raise ``TypeError``, like a wrong keyword argument would.
+    raise ``TypeError``, like a wrong keyword argument would, and so do the
+    own-key options removed in 0.2.0, with a message that says what to send instead.
     """
     fields = FIELDS_BY_TYPE[job_type]
+    provider_option, mode_option = _DEPRECATED_PROVIDER.get(job_type, ("", ""))
+    for name in _REMOVED_OPTIONS.get(job_type, ()):
+        if name in options:
+            raise TypeError(_removed_option_message(name, mode_option))
     unknown = set(options) - set(fields)
     if unknown:
         raise TypeError(f"Unknown option(s) for {job_type}: {', '.join(sorted(unknown))}")
+    provider = options.get(provider_option) if provider_option else None
+    if provider is not None:
+        if provider != "importly":
+            raise ValueError(
+                f"{provider_option}={provider!r} is not supported: speech-to-text with your own provider key was removed "
+                f"in importly 0.2.0. Remove {provider_option}; use {mode_option}=\"auto\" (the default) or {mode_option}=\"ai\"."
+            )
+        warnings.warn(
+            f"{provider_option}=\"importly\" is deprecated: use {mode_option}=\"ai\" instead.",
+            DeprecationWarning,
+            stacklevel=4,
+        )
     body: Dict[str, Any] = {"url": url}
     for name, value in options.items():
         if value is not None:

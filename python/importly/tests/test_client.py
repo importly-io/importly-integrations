@@ -256,8 +256,8 @@ async def test_async_client_transcribe():
         sleeps.append(seconds)
 
     async with AsyncImportly("k", http_client=api.async_client(), sleep=fake_sleep) as client:
-        transcript = await client.transcribe(URL, provider="importly", max_cost_dollars=0.5)
-    assert api.json_body(0) == {"url": URL, "provider": "importly", "maxCostDollars": 0.5}
+        transcript = await client.transcribe(URL, mode="ai", max_cost_dollars=0.5)
+    assert api.json_body(0) == {"url": URL, "mode": "ai", "maxCostDollars": 0.5}
     assert transcript.language == "en"
     assert sleeps == [3.0]
 
@@ -326,3 +326,133 @@ def test_timeout_message_shows_fractional_timeout():
     api = FakeAPI().on("GET", "/transcribe/status", ok({"jobId": JOB, "status": "running"}))
     with pytest.raises(JobTimeoutError, match=r"after 0\.5s"):
         make(api).wait_for_transcription(JOB, timeout=0.5, poll_interval=1)
+
+
+def test_transcribe_sends_speaker_labels_and_parses_speakers():
+    result = {
+        **TRANSCRIPT_RESULT,
+        "source": "importly",
+        "data": {
+            "segments": [
+                {"start": 0.5, "end": 2.14, "text": "Thanks for coming on the show.", "speaker": "A"},
+                {"start": 2.6, "end": 3.68, "text": "Happy to be here.", "speaker": "B"},
+                {"start": 4, "end": 5.64, "text": "So how did you get started?", "speaker": "A"},
+            ]
+        },
+    }
+    api = FakeAPI().on("POST", "/transcribe", ok({"jobId": JOB, "status": "completed", "result": result}))
+    transcript = make(api).transcribe(URL, speaker_labels=True, speakers_expected=2, language="en", wait=True)
+    assert api.json_body(0) == {"url": URL, "speakerLabels": True, "speakersExpected": 2, "language": "en", "wait": True}
+    assert [s.speaker for s in transcript.segments] == ["A", "B", "A"]
+    assert transcript.speakers == ["A", "B"]
+    assert transcript.chunks(60)[0].speakers == ["A", "B"]
+
+
+def test_segments_without_speaker_labels_have_no_speaker():
+    api = FakeAPI().on("POST", "/transcribe", ok({"jobId": JOB, "status": "completed", "result": {**TRANSCRIPT_RESULT, "captionKind": "manual"}}))
+    transcript = make(api).transcribe(URL, mode="captions", wait=True)
+    assert transcript.segments[0].speaker is None
+    assert transcript.speakers == []
+    assert transcript.chunks(60)[0].speakers == []
+    assert transcript.caption_kind == "manual"
+
+
+def test_import_sends_audio_format_and_transcript_options():
+    api = FakeAPI().on("POST", "/import", ok({"jobId": JOB, "status": "queued", "message": "q"}))
+    make(api).start_import(
+        URL,
+        include_video=False,
+        audio_format="original",
+        include_transcript=True,
+        transcript_mode="captions",
+        transcript_language="es",
+        transcript_speaker_labels=False,
+        transcript_speakers_expected=None,
+    )
+    assert api.json_body(0) == {
+        "url": URL,
+        "includeVideo": False,
+        "audioFormat": "original",
+        "includeTranscript": True,
+        "transcriptMode": "captions",
+        "transcriptLanguage": "es",
+        "transcriptSpeakerLabels": False,
+    }
+
+
+def test_import_speaker_labels():
+    api = FakeAPI().on("POST", "/import", ok({"jobId": JOB, "status": "queued", "message": "q"}))
+    make(api).start_import(URL, include_transcript=True, transcript_speaker_labels=True, transcript_speakers_expected=3)
+    assert api.json_body(0) == {"url": URL, "includeTranscript": True, "transcriptSpeakerLabels": True, "transcriptSpeakersExpected": 3}
+
+
+def test_import_result_has_mime_type_codecs_and_total_cost():
+    result = {**IMPORT_RESULT, "filename": "Me at the zoo.m4a", "mimeType": "audio/mp4", "audioCodec": "aac", "totalCostInDollars": 0.013, "videoQuality": "480p", "requestedVideoQuality": "720p"}
+    api = (
+        FakeAPI()
+        .on("POST", "/import", ok({"jobId": JOB, "status": "queued"}))
+        .on("GET", "/import/status", ok({"jobId": JOB, "status": "completed", "result": result}))
+    )
+    imported = make(api).import_media(URL, include_video=False, audio_format="original")
+    assert imported.mime_type == "audio/mp4"
+    assert imported.audio_codec == "aac"
+    assert imported.video_codec is None
+    assert imported.total_cost_in_dollars == 0.013
+    assert (imported.video_quality, imported.requested_video_quality) == ("480p", "720p")
+
+
+@pytest.mark.parametrize(
+    "method,option",
+    [
+        ("start_transcription", "api_key"),
+        ("start_transcription", "provider_options"),
+        ("transcribe", "api_key"),
+        ("start_import", "transcript_api_key"),
+        ("start_import", "transcript_options"),
+        ("import_media", "transcript_options"),
+    ],
+)
+def test_removed_own_key_options_raise_before_any_request(method, option):
+    api = FakeAPI()
+    with pytest.raises(TypeError, match=rf"{option} was removed in importly 0\.2\.0"):
+        getattr(make(api), method)(URL, **{option: "x"})
+    assert api.requests == []
+
+
+@pytest.mark.parametrize("provider", ["deepgram", "assemblyai", "openai", "whisper"])
+def test_own_key_providers_raise_before_any_request(provider):
+    api = FakeAPI()
+    with pytest.raises(ValueError, match="provider="):
+        make(api).start_transcription(URL, provider=provider)
+    with pytest.raises(ValueError, match="transcript_provider="):
+        make(api).start_import(URL, include_transcript=True, transcript_provider=provider)
+    assert api.requests == []
+
+
+def test_provider_importly_still_works_with_a_deprecation_warning():
+    api = (
+        FakeAPI()
+        .on("POST", "/transcribe", ok({"jobId": JOB, "status": "queued"}))
+        .on("POST", "/import", ok({"jobId": JOB, "status": "queued"}))
+    )
+    client = make(api)
+    with pytest.warns(DeprecationWarning, match='mode="ai"'):
+        client.start_transcription(URL, provider="importly")
+    with pytest.warns(DeprecationWarning, match='transcript_mode="ai"'):
+        client.start_import(URL, include_transcript=True, transcript_provider="importly")
+    assert api.json_body(0) == {"url": URL, "provider": "importly"}
+    assert api.json_body(1) == {"url": URL, "includeTranscript": True, "transcriptProvider": "importly"}
+
+
+async def test_async_client_rejects_removed_options():
+    api = FakeAPI()
+    async with AsyncImportly("k", http_client=api.async_client()) as client:
+        with pytest.raises(TypeError, match="api_key was removed"):
+            await client.transcribe(URL, api_key="dg_x")
+    assert api.requests == []
+
+
+def test_api_400_for_a_misplaced_field_is_an_invalid_request_error():
+    api = FakeAPI().on("POST", "/import", err(400, "audioFormat is only for audio-only imports", "INVALID_REQUEST"))
+    with pytest.raises(InvalidRequestError, match="audioFormat"):
+        make(api).start_import(URL, audio_format="mp3")

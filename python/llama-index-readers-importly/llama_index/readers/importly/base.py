@@ -51,11 +51,17 @@ class ImportlyReader(BasePydanticReader):
             (one per ~``chunk_size_seconds`` window) or ``"segments"``.
         chunk_size_seconds: Window length for ``"chunks"``.
         language: Two-letter language code, e.g. ``"es"``.
-        mode: ``"auto"`` uses captions and falls back to speech-to-text (billed
-            per minute) only for media without them; ``"captions"`` never runs
-            speech-to-text; ``"ai"`` always does. Default: captions only.
-        provider: Speech-to-text provider. Without ``mode``, setting it runs
-            speech-to-text on every link, even ones with captions.
+        mode: ``"auto"`` (the API's default when this is ``None``) uses
+            captions ($0.003 per link) and falls back to built-in speech-to-text
+            ($0.01 per minute) only for media without them; ``"captions"`` never
+            runs speech-to-text (media without captions raises
+            ``importly.TranscriptionProviderRequiredError``); ``"ai"`` always does.
+        speaker_labels: Label who is speaking. ``"segments"`` Documents get a
+            ``speaker`` (``"A"``, ``"B"``, ...), ``"chunks"`` Documents a
+            ``speakers`` string (``"A, B"``). Always uses speech-to-text (not with
+            ``mode="captions"``).
+        speakers_expected: With ``speaker_labels``, how many people speak, when
+            you know it.
         max_cost_dollars: Cap per link for speech-to-text.
         include_metadata: Also fetch title, duration and thumbnail.
         continue_on_failure: Log and skip links that fail instead of raising.
@@ -70,7 +76,8 @@ class ImportlyReader(BasePydanticReader):
     chunk_size_seconds: float = Field(default=120, gt=0)
     language: Optional[str] = None
     mode: Optional[TranscribeMode] = None
-    provider: Optional[str] = None
+    speaker_labels: bool = False
+    speakers_expected: Optional[int] = Field(default=None, ge=1, le=50)
     max_cost_dollars: Optional[float] = None
     include_metadata: bool = True
     continue_on_failure: bool = False
@@ -88,6 +95,12 @@ class ImportlyReader(BasePydanticReader):
         async_client: Optional[AsyncImportly] = None,
         **data: Any,
     ) -> None:
+        if "provider" in data:
+            raise TypeError(
+                "provider was removed in 0.2.0: speech-to-text with your own provider key is no longer supported. "
+                'Remove it. Built-in speech-to-text runs when a link has no captions (mode="auto", the default), '
+                'or always with mode="ai".'
+            )
         super().__init__(**data)
         self._client = client
         self._async_client = async_client
@@ -99,10 +112,13 @@ class ImportlyReader(BasePydanticReader):
     # -- shared -------------------------------------------------------------
 
     def _transcribe_options(self) -> Dict[str, Any]:
-        options: Dict[str, Any] = {"language": self.language, "provider": self.provider, "max_cost_dollars": self.max_cost_dollars}
-        if self.mode is not None:  # only sent when set, so older importly SDKs keep working without it
-            options["mode"] = self.mode
-        return options
+        return {
+            "mode": self.mode,
+            "language": self.language,
+            "speaker_labels": True if self.speaker_labels else None,
+            "speakers_expected": self.speakers_expected,
+            "max_cost_dollars": self.max_cost_dollars,
+        }
 
     def _documents(self, url: str, job_id: str, transcript: Transcript, basic: Optional[BasicMetadata]) -> List[Document]:
         base: Dict[str, Any] = {
@@ -124,16 +140,24 @@ class ImportlyReader(BasePydanticReader):
             return []
         if self.transcript_format == "text":
             return [self._document(f"{url}#transcript", transcript.text, base)]
+        pieces: List[Tuple[int, float, float, str, Dict[str, Any]]]
         if self.transcript_format == "segments":
-            pieces: List[Tuple[int, float, float, str]] = [(i, s.start, s.end, s.text) for i, s in enumerate(transcript.segments)]
+            pieces = [
+                (i, s.start, s.end, s.text, {"speaker": s.speaker} if s.speaker is not None else {})
+                for i, s in enumerate(transcript.segments)
+            ]
         else:
-            pieces = [(c.index, c.start, c.end, c.text) for c in transcript.chunks(self.chunk_size_seconds)]
+            pieces = [
+                (c.index, c.start, c.end, c.text, {"speakers": ", ".join(c.speakers)} if c.speakers else {})
+                for c in transcript.chunks(self.chunk_size_seconds)
+            ]
         return [
             self._document(
                 f"{url}#t={start:.3f}",
                 text,
                 {
                     **base,
+                    **extra,
                     "chunk_index": index,
                     "start_seconds": start,
                     "end_seconds": end,
@@ -141,7 +165,7 @@ class ImportlyReader(BasePydanticReader):
                     "end_timestamp": format_timestamp(end),
                 },
             )
-            for index, start, end, text in pieces
+            for index, start, end, text, extra in pieces
             if text.strip()
         ]
 
