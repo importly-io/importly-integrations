@@ -55,7 +55,9 @@ jobs:
 
       - name: Publish
         # RELEASE_MODE lets the starter's prepublishOnly guard (n8n-node prerelease) through.
-        run: npm publish --provenance --access public
+        # Verbose logging shows the OIDC token exchange, which fails silently into ENEEDAUTH
+        # when no trusted publisher is set up on npmjs.com.
+        run: npm publish --provenance --access public --loglevel verbose
         env:
           RELEASE_MODE: 'true'
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
