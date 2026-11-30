@@ -15,7 +15,7 @@ Importly is one API that turns a video or audio link into a file, a transcript o
 
 - Never ask the user to paste their Importly API key into the chat, and never print, log or commit it. Refer to it as `IMPORTLY_API_KEY`. The user puts the value in place.
 - The key is read in server code only: an env file listed in `.gitignore`, or the host's secret store. Never in client code or a browser-exposed variable (`NEXT_PUBLIC_*`, `VITE_*`, `EXPO_PUBLIC_*`).
-- Call the REST API at `https://api.importly.io` over HTTP, as in the docs. There is no official SDK package to install, so don't guess one.
+- Call the REST API at `https://api.importly.io` over HTTP, as in the docs. In Python you can use the official `importly` package (`pip install importly`, see https://www.importly.io/docs/integrations/python); in other languages call the API over HTTP and don't guess at a package name.
 - Use only facts from Importly's docs or `get_integration_guide`. If something isn't covered, say so instead of inventing parameters.
 
 ## 1. Look at the project
