@@ -151,7 +151,7 @@ test('webhook mode returns the job ID right away and passes the webhook URL', as
 			url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw',
 			waitForCompletion: false,
 			webhookUrl: 'https://n8n.example/webhook-waiting/42',
-			options: { provider: 'captions', language: 'en' },
+			options: { mode: 'captions', language: 'en' },
 		},
 		api: () => ok({ jobId: 'job-3', status: 'queued', message: 'Transcription has been queued.' }),
 	});
@@ -160,6 +160,7 @@ test('webhook mode returns the job ID right away and passes the webhook URL', as
 	assert.deepEqual(ctx.calls[0].body, {
 		url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw',
 		language: 'en',
+		mode: 'captions',
 		webhookUrl: 'https://n8n.example/webhook-waiting/42',
 	});
 	assert.equal(output[0].json.jobId, 'job-3');
@@ -185,7 +186,7 @@ test('Transcript > Get returns text and segments, and can drop the segments', as
 				operation: 'get',
 				url: 'https://youtu.be/x',
 				waitForCompletion: true,
-				options: { ...FAST, provider: 'importly' },
+				options: { ...FAST, mode: 'ai' },
 			},
 			api,
 		}),
@@ -205,7 +206,8 @@ test('Transcript > Get returns text and segments, and can drop the segments', as
 	});
 	const withoutSegments = await run(ctx);
 	assert.equal(withoutSegments[0][0].json.data, undefined);
-	assert.equal(ctx.calls[0].body.provider, undefined);
+	// No Mode: the API's default (auto) applies.
+	assert.deepEqual(ctx.calls[0].body, { url: 'https://youtu.be/x' });
 });
 
 test('Metadata > Get simplifies the raw metadata by default', async () => {
@@ -435,14 +437,20 @@ test('keeps item order when several links run at once', async () => {
 	);
 });
 
-test('Transcript > Get with Source "Captions, Else Importly Speech-to-Text" sends mode auto', async () => {
+test('Transcript > Get sends Mode, Speaker Labels and Max Speakers', async () => {
 	const ctx = makeContext({
 		params: {
 			resource: 'transcript',
 			operation: 'get',
 			url: 'https://www.tiktok.com/@user/video/1',
 			waitForCompletion: true,
-			options: { ...FAST, provider: 'auto', maxCostDollars: 0.2 },
+			options: {
+				...FAST,
+				mode: 'auto',
+				speakerLabels: true,
+				speakersExpected: 3,
+				maxCostDollars: 0.2,
+			},
 		},
 		api: (method) =>
 			method === 'POST'
@@ -452,10 +460,270 @@ test('Transcript > Get with Source "Captions, Else Importly Speech-to-Text" send
 	const [output] = await run(ctx);
 	assert.deepEqual(ctx.calls[0].body, {
 		url: 'https://www.tiktok.com/@user/video/1',
-		mode: 'auto',
 		maxCostDollars: 0.2,
+		mode: 'auto',
+		speakerLabels: true,
+		speakersExpected: 3,
 	});
 	assert.equal(output[0].json.text, 'hi');
+});
+
+test('Transcript > Get drops Max Speakers without Speaker Labels', async () => {
+	const ctx = makeContext({
+		params: {
+			resource: 'transcript',
+			operation: 'get',
+			url: 'https://youtu.be/x',
+			waitForCompletion: false,
+			options: { speakersExpected: 3 },
+		},
+		api: () => ok({ jobId: 'job-s', status: 'queued' }),
+	});
+	await run(ctx);
+	assert.deepEqual(ctx.calls[0].body, { url: 'https://youtu.be/x' });
+});
+
+test('the description offers no own-key speech-to-text', () => {
+	const { properties } = new Importly().description;
+	const json = JSON.stringify(properties);
+	assert.doesNotMatch(json, /assemblyai|deepgram|openai|Key Saved/i);
+	assert.doesNotMatch(json, /"name":"provider"/);
+	const transcriptOptions = properties.find(
+		(p) => p.name === 'options' && p.displayOptions.show.resource?.[0] === 'transcript',
+	);
+	const mode = transcriptOptions.options.find((o) => o.name === 'mode');
+	assert.deepEqual(
+		mode.options.map((o) => o.value),
+		['auto', 'captions', 'ai'],
+	);
+	assert.equal(mode.default, 'auto');
+	const importOptions = properties.find(
+		(p) => p.name === 'options' && p.displayOptions.show.resource?.[0] === 'media',
+	);
+	const names = importOptions.options.map((o) => o.name);
+	for (const name of [
+		'audioFormat',
+		'transcriptMode',
+		'transcriptSpeakerLabels',
+		'transcriptSpeakersExpected',
+	]) {
+		assert.ok(names.includes(name), name);
+	}
+	assert.deepEqual(
+		importOptions.options
+			.find((o) => o.name === 'audioFormat')
+			.options.map((o) => o.value)
+			.sort(),
+		['flac', 'm4a', 'mp3', 'opus', 'original', 'wav'],
+	);
+});
+
+test('workflows saved with the old Source option still send the matching mode', async () => {
+	const bodyFor = async (provider) => {
+		const ctx = makeContext({
+			params: {
+				resource: 'transcript',
+				operation: 'get',
+				url: 'https://youtu.be/x',
+				waitForCompletion: false,
+				options: { provider },
+			},
+			api: () => ok({ jobId: 'job-l', status: 'queued' }),
+		});
+		await run(ctx);
+		return ctx.calls[0].body;
+	};
+	assert.equal((await bodyFor('captions')).mode, 'captions');
+	assert.equal((await bodyFor('auto')).mode, 'auto');
+	assert.equal((await bodyFor('importly')).mode, 'ai');
+	assert.equal((await bodyFor('importly')).provider, undefined);
+});
+
+test('an old own-key Source fails with what to pick instead, before any job starts', async () => {
+	const ctx = makeContext({
+		params: {
+			resource: 'transcript',
+			operation: 'get',
+			url: 'https://youtu.be/x',
+			waitForCompletion: true,
+			options: { provider: 'deepgram' },
+		},
+		api: () => {
+			throw new Error('no request expected');
+		},
+	});
+	await assert.rejects(run(ctx), /pick a Mode/);
+	assert.equal(ctx.calls.length, 0);
+});
+
+test('Media > Import sends Audio Format and the transcript options', async () => {
+	const ctx = makeContext({
+		params: {
+			resource: 'media',
+			operation: 'import',
+			url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw',
+			waitForCompletion: false,
+			options: {
+				format: 'audioOnly',
+				audioFormat: 'original',
+				includeTranscript: true,
+				transcriptMode: 'captions',
+				transcriptLanguage: 'es',
+				transcriptSpeakerLabels: true,
+				transcriptSpeakersExpected: 2,
+			},
+		},
+		api: () => ok({ jobId: 'job-f', status: 'queued' }),
+	});
+	await run(ctx);
+	assert.deepEqual(ctx.calls[0].body, {
+		url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw',
+		includeVideo: false,
+		audioFormat: 'original',
+		includeTranscript: true,
+		transcriptMode: 'captions',
+		transcriptLanguage: 'es',
+		transcriptSpeakerLabels: true,
+		transcriptSpeakersExpected: 2,
+	});
+});
+
+test('Media > Import refuses Audio Format with video, and transcript options without Include Transcript', async () => {
+	const cases = [
+		[{ audioFormat: 'mp3' }, /Audio Only/],
+		[{ format: 'videoAndAudio', audioFormat: 'wav' }, /Audio Only/],
+		[{ transcriptMode: 'ai' }, /Include Transcript/],
+		[{ transcriptLanguage: 'es' }, /Include Transcript/],
+		[{ transcriptSpeakerLabels: true }, /Include Transcript/],
+	];
+	for (const [options, expected] of cases) {
+		const ctx = makeContext({
+			params: {
+				resource: 'media',
+				operation: 'import',
+				url: 'https://youtu.be/x',
+				waitForCompletion: false,
+				options,
+			},
+			api: () => ok({ jobId: 'never', status: 'queued' }),
+		});
+		await assert.rejects(run(ctx), expected, JSON.stringify(options));
+		assert.equal(ctx.calls.length, 0, JSON.stringify(options));
+	}
+});
+
+test('Media > Import waits for a transcript that is still running after the file is ready', async () => {
+	let polls = 0;
+	const ctx = makeContext({
+		params: {
+			resource: 'media',
+			operation: 'import',
+			url: 'https://youtu.be/x',
+			waitForCompletion: true,
+			downloadFile: false,
+			options: { ...FAST, includeTranscript: true },
+		},
+		api: (method) => {
+			if (method === 'POST') return ok({ jobId: 'job-t', status: 'queued' });
+			polls++;
+			const transcript =
+				polls < 3
+					? { status: 'running', transcribeJobId: 'tr-1' }
+					: { status: 'completed', transcribeJobId: 'tr-1', text: 'hello' };
+			return ok({
+				jobId: 'job-t',
+				status: 'completed',
+				result: { mediaUrl: 'https://files.example/x.mp4', transcript },
+			});
+		},
+	});
+	const [output] = await run(ctx);
+	assert.equal(polls, 3);
+	assert.equal(output[0].json.transcript.status, 'completed');
+	assert.equal(output[0].json.transcript.text, 'hello');
+});
+
+test('Media > Import returns the file with the transcript still running at the timeout', async () => {
+	const ctx = makeContext({
+		params: {
+			resource: 'media',
+			operation: 'import',
+			url: 'https://youtu.be/x',
+			waitForCompletion: true,
+			downloadFile: false,
+			options: { pollInterval: 0.01, timeout: 0.05, includeTranscript: true },
+		},
+		api: (method) =>
+			method === 'POST'
+				? ok({ jobId: 'job-r', status: 'queued' })
+				: ok({
+						jobId: 'job-r',
+						status: 'completed',
+						result: {
+							mediaUrl: 'https://files.example/x.mp4',
+							transcript: { status: 'running', transcribeJobId: 'tr-2' },
+						},
+					}),
+	});
+	const [output] = await run(ctx);
+	assert.equal(output[0].json.mediaUrl, 'https://files.example/x.mp4');
+	assert.deepEqual(output[0].json.transcript, { status: 'running', transcribeJobId: 'tr-2' });
+});
+
+test('Media > Import passes a skipped transcript through with its reason', async () => {
+	const skipped = {
+		status: 'skipped',
+		code: 'TRANSCRIPTION_PROVIDER_REQUIRED',
+		reason: 'No captions in en.',
+		costInDollars: 0,
+	};
+	const ctx = makeContext({
+		params: {
+			resource: 'media',
+			operation: 'import',
+			url: 'https://youtu.be/x',
+			waitForCompletion: true,
+			downloadFile: false,
+			options: { ...FAST, includeTranscript: true, transcriptMode: 'captions' },
+		},
+		api: (method) =>
+			method === 'POST'
+				? ok({ jobId: 'job-k', status: 'queued' })
+				: ok({
+						jobId: 'job-k',
+						status: 'completed',
+						result: { mediaUrl: 'https://files.example/x.mp4', transcript: skipped },
+					}),
+	});
+	const [output] = await run(ctx);
+	assert.deepEqual(output[0].json.transcript, skipped);
+});
+
+test('a failed job says whether retrying can help', async () => {
+	const ctx = makeContext({
+		params: {
+			resource: 'media',
+			operation: 'import',
+			url: 'https://youtu.be/x',
+			waitForCompletion: true,
+			options: FAST,
+		},
+		api: (method) =>
+			method === 'POST'
+				? ok({ jobId: 'job-y', status: 'queued' })
+				: ok({
+						jobId: 'job-y',
+						status: 'failed',
+						message: 'The source turned the request down.',
+						code: 'SOURCE_BLOCKED',
+						retryable: true,
+						retryAfterSeconds: 600,
+					}),
+	});
+	await assert.rejects(run(ctx), (error) => {
+		assert.match(error.description, /retry in 600 seconds/);
+		return true;
+	});
 });
 
 test('Media > Import sends compatibleCodecs when turned on', async () => {
@@ -492,12 +760,12 @@ test('a failed job says which node option fixes it', async () => {
 				: ok({
 						jobId: 'job-h',
 						status: 'failed',
-						message: 'This video has no captions. Add "provider": "importly" to transcribe it.',
+						message: 'This video has no captions in en.',
 						code: 'TRANSCRIPTION_PROVIDER_REQUIRED',
 					}),
 	});
 	await assert.rejects(run(ctx), (error) => {
-		assert.match(error.description, /Options > Source/);
+		assert.match(error.description, /Options > Mode/);
 		assert.match(error.description, /TRANSCRIPTION_PROVIDER_REQUIRED/);
 		return true;
 	});

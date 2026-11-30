@@ -18,7 +18,7 @@
     },
     {
       "parameters": {
-        "content": "### Videos without captions\nIn **Get transcript** > Options, set **Source** to **Captions, Else Importly Speech-to-Text** (captions where there are any, $0.01 per minute otherwise). Add **Max Cost (USD)** to cap long videos.\n\nA link that fails (no captions, private, removed) gets `Error: ...` in its transcript cell, so the other rows still fill in and it isn’t retried every day. Clear the cell to try again.\n\nGoogle Sheets cells hold 50,000 characters, so very long transcripts are cut to fit.",
+        "content": "### Videos without captions\nIn **Get transcript** > Options, set **Mode** to **Auto: Captions, Else Speech-to-Text** (captions where there are any, $0.01 per minute otherwise). Add **Max Cost (USD)** to cap long videos.\n\nA link that fails (no captions, private, removed) gets `Error: ...` in its transcript cell, so the other rows still fill in and it isn’t retried every day. Clear the cell to try again.\n\nGoogle Sheets cells hold 50,000 characters, so very long transcripts are cut to fit.",
         "height": 320,
         "width": 360,
         "color": 7
@@ -125,7 +125,8 @@
         "url": "={{ $json.url }}",
         "waitForCompletion": true,
         "options": {
-          "includeSegments": false
+          "includeSegments": false,
+          "mode": "captions"
         }
       },
       "id": "0d95467d-c5cd-4310-9a64-50e9201116f4",

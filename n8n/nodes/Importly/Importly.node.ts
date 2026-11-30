@@ -6,7 +6,7 @@ import type {
 	INodeTypeDescription,
 	JsonObject,
 } from 'n8n-workflow';
-import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes, NodeOperationError, UserError } from 'n8n-workflow';
 
 import { fieldProperties, operationProperties, resourceProperty } from './descriptions';
 import type { JobKind } from './GenericFunctions';
@@ -127,7 +127,12 @@ async function executeItem(
 	const waitForCompletion = this.getNodeParameter('waitForCompletion', itemIndex, true) as boolean;
 	const options = this.getNodeParameter('options', itemIndex, {}) as IDataObject;
 
-	const body = buildJobBody(kind, url, options);
+	let body: IDataObject;
+	try {
+		body = buildJobBody(kind, url, options);
+	} catch (error) {
+		throw new NodeOperationError(this.getNode(), (error as Error).message, { itemIndex });
+	}
 	if (!waitForCompletion) {
 		const webhookUrl = (this.getNodeParameter('webhookUrl', itemIndex, '') as string).trim();
 		if (webhookUrl) body.webhookUrl = webhookUrl;
@@ -149,6 +154,8 @@ async function executeItem(
 		itemIndex,
 		Number(options.pollInterval ?? 5),
 		Number(options.timeout ?? (kind === 'import' || kind === 'transcript' ? 600 : 120)),
+		// The file can be ready before its transcript: keep checking within the timeout.
+		{ waitForTranscript: kind === 'import' && options.includeTranscript === true },
 	);
 	const result = (final.result ?? {}) as IDataObject;
 
@@ -196,21 +203,49 @@ function jobKindFor(resource: string, operation: string): JobKind | undefined {
 	return undefined;
 }
 
-/** Maps the node's options onto the Importly request body for each job kind. */
+/** Transcript > Get's old "Source" option, still in workflows saved before 0.3.0. */
+const LEGACY_SOURCE_TO_MODE: Record<string, string> = {
+	auto: 'auto',
+	captions: 'captions',
+	importly: 'ai',
+};
+
+/**
+ * Maps the node's options onto the Importly request body for each job kind.
+ * Throws when options that only work together are set apart, before any job starts.
+ */
 export function buildJobBody(kind: JobKind, url: string, options: IDataObject): IDataObject {
 	const body: IDataObject = { url };
 
 	if (kind === 'import') {
 		if (options.format === 'audioOnly') body.includeVideo = false;
 		if (options.format === 'videoOnly') body.includeAudio = false;
-		copyIfSet(options, body, [
-			'videoQuality',
-			'audioQuality',
-			'maxCostDollars',
-			'transcriptLanguage',
-		]);
+		copyIfSet(options, body, ['videoQuality', 'audioQuality', 'maxCostDollars']);
+		if (isSet(options.audioFormat)) {
+			if (options.format !== 'audioOnly') {
+				throw new UserError('Options > Audio Format needs Options > Format set to Audio Only');
+			}
+			body.audioFormat = options.audioFormat;
+		}
 		if (options.compatibleCodecs === true) body.compatibleCodecs = true;
-		if (options.includeTranscript === true) body.includeTranscript = true;
+
+		const transcriptOptions = ['transcriptMode', 'transcriptLanguage'].filter((key) =>
+			isSet(options[key]),
+		);
+		if (options.transcriptSpeakerLabels === true) transcriptOptions.push('transcriptSpeakerLabels');
+		if (options.includeTranscript === true) {
+			body.includeTranscript = true;
+			copyIfSet(options, body, ['transcriptMode', 'transcriptLanguage']);
+			if (options.transcriptSpeakerLabels === true) {
+				body.transcriptSpeakerLabels = true;
+				copyIfSet(options, body, ['transcriptSpeakersExpected']);
+			}
+		} else if (transcriptOptions.length) {
+			throw new UserError(
+				`Turn on Options > Include Transcript to use the transcript options (${transcriptOptions.join(', ')})`,
+			);
+		}
+
 		if (options.store === true) {
 			body.store = true;
 			copyIfSet(options, body, ['storagePath', 'storageFilename']);
@@ -219,21 +254,31 @@ export function buildJobBody(kind: JobKind, url: string, options: IDataObject): 
 
 	if (kind === 'transcript') {
 		copyIfSet(options, body, ['language', 'maxCostDollars']);
-		if (options.provider === 'auto') {
-			// Captions when there are any, otherwise Importly's built-in speech-to-text.
-			body.mode = 'auto';
-		} else if (typeof options.provider === 'string' && options.provider !== 'captions') {
-			body.provider = options.provider;
+		let mode = options.mode;
+		if (!isSet(mode) && isSet(options.provider)) {
+			mode = LEGACY_SOURCE_TO_MODE[String(options.provider)];
+			if (!mode) {
+				throw new UserError(
+					'Transcripts with your own speech-to-text key are no longer supported. Open Options, remove Source and pick a Mode instead.',
+				);
+			}
+		}
+		if (isSet(mode)) body.mode = mode;
+		if (options.speakerLabels === true) {
+			body.speakerLabels = true;
+			copyIfSet(options, body, ['speakersExpected']);
 		}
 	}
 
 	return body;
 }
 
+function isSet(value: unknown): boolean {
+	return value !== undefined && value !== null && value !== '';
+}
+
 function copyIfSet(from: IDataObject, to: IDataObject, keys: string[]): void {
 	for (const key of keys) {
-		const value = from[key];
-		if (value === undefined || value === null || value === '') continue;
-		to[key] = value;
+		if (isSet(from[key])) to[key] = from[key];
 	}
 }

@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-importly",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Turn any video or audio link into files, transcripts and metadata in n8n: save YouTube, TikTok and Instagram videos to Drive or S3, get transcripts and metadata.",
 	"license": "MIT",
 	"homepage": "https://www.importly.io/?utm_source=n8n&utm_medium=npm&utm_campaign=guerrilla-2026-11",

@@ -71,12 +71,12 @@ export async function importlyApiRequest(
 }
 
 /**
- * Importly's messages name API fields (`provider`, `maxCostDollars`); say which
+ * Importly's messages name API fields (`mode`, `maxCostDollars`); say which
  * node option to change instead.
  */
 const NODE_HINTS: Record<string, string> = {
 	TRANSCRIPTION_PROVIDER_REQUIRED:
-		'In this node, set Options > Source to "Captions, Else Importly Speech-to-Text" or "Importly Speech-to-Text"',
+		'The video has no captions in that language. In this node, set Options > Mode to "Auto: Captions, Else Speech-to-Text" or "Speech-to-Text"',
 	MAX_COST_EXCEEDED:
 		'In this node, lower Options > Video Quality, set Options > Format to Audio Only, or raise Options > Max Cost (USD)',
 };
@@ -131,10 +131,33 @@ export async function getJobStatus(
 	return (response.data ?? {}) as IDataObject;
 }
 
+/** `running` while an import's file is ready but its transcript isn't yet. */
+export function transcriptStatus(status: IDataObject | undefined): string | undefined {
+	const result = status?.result as IDataObject | undefined;
+	const transcript = result?.transcript as IDataObject | undefined;
+	return typeof transcript?.status === 'string' ? transcript.status : undefined;
+}
+
+/** Whether the same request can succeed later, and when, from a failed job. */
+export function describeRetry(status: IDataObject): string {
+	if (status.retryable === true) {
+		return typeof status.retryAfterSeconds === 'number'
+			? `You can retry in ${status.retryAfterSeconds} seconds`
+			: 'You can retry it as it is';
+	}
+	if (status.retryable === false)
+		return 'Retrying the same request won’t help: change the link or options first';
+	return '';
+}
+
 /**
  * Polls a job until it is `completed` or `failed`, or until the timeout.
  * Returns the final status data. A failed job throws a NodeOperationError
  * with Importly's message, code and documentation link.
+ *
+ * With `waitForTranscript`, an import whose file is ready but whose transcript
+ * is still `running` is polled until the transcript is done too. At the timeout
+ * it is returned as it is (file ready, transcript running) instead of failing.
  */
 export async function waitForJob(
 	this: IExecuteFunctions,
@@ -143,6 +166,7 @@ export async function waitForJob(
 	itemIndex: number,
 	pollIntervalSeconds: number,
 	timeoutSeconds: number,
+	{ waitForTranscript = false }: { waitForTranscript?: boolean } = {},
 ): Promise<IDataObject> {
 	const deadline = Date.now() + timeoutSeconds * 1000;
 	const cancelSignal = this.getExecutionCancelSignal?.();
@@ -166,10 +190,12 @@ export async function waitForJob(
 				throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex });
 		}
 
-		if (status?.status === 'completed') return status;
+		const transcriptRunning = waitForTranscript && transcriptStatus(status) === 'running';
+		if (status?.status === 'completed' && !transcriptRunning) return status;
 		if (status?.status === 'failed') {
 			const description = [
 				nodeHint(status.code) ?? '',
+				describeRetry(status),
 				typeof status.code === 'string' ? `Code: ${status.code}` : '',
 				typeof status.documentationUrl === 'string' ? `More: ${status.documentationUrl}` : '',
 				`Job ID: ${jobId}`,
@@ -186,6 +212,8 @@ export async function waitForJob(
 		const delaySeconds = Math.min(pollIntervalSeconds, 2 ** attempt);
 		attempt++;
 		if (Date.now() + delaySeconds * 1000 > deadline) {
+			// The file is ready: return it, with the transcript still running.
+			if (transcriptRunning) return status as IDataObject;
 			throw new NodeOperationError(
 				this.getNode(),
 				`The job was still running after ${timeoutSeconds} seconds`,

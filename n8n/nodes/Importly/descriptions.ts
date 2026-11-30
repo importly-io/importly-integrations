@@ -197,6 +197,26 @@ export const fieldProperties: INodeProperties[] = [
 		displayOptions: { show: { resource: ['media'], operation: ['import'] } },
 		options: [
 			{
+				displayName: 'Audio Format',
+				name: 'audioFormat',
+				type: 'options',
+				options: [
+					{ name: 'FLAC (Lossless)', value: 'flac' },
+					{ name: 'M4A (AAC)', value: 'm4a' },
+					{ name: 'MP3', value: 'mp3', description: 'Plays everywhere' },
+					{ name: 'Opus', value: 'opus' },
+					{
+						name: 'Original (No Conversion)',
+						value: 'original',
+						description: 'The source’s own audio, usually M4A or WebM. Fastest.',
+					},
+					{ name: 'WAV (Lossless)', value: 'wav' },
+				],
+				default: 'mp3',
+				description:
+					'The file type you get. Needs Format: Audio Only. Converting costs nothing extra; FLAC and WAV files are several times bigger.',
+			},
+			{
 				displayName: 'Audio Quality',
 				name: 'audioQuality',
 				type: 'options',
@@ -258,7 +278,8 @@ export const fieldProperties: INodeProperties[] = [
 				name: 'includeTranscript',
 				type: 'boolean',
 				default: false,
-				description: 'Whether to also return the transcript from the same job',
+				description:
+					'Whether to also return the transcript from the same job. The Transcript options below need it.',
 			},
 			{
 				displayName: 'Max Cost (USD)',
@@ -267,7 +288,7 @@ export const fieldProperties: INodeProperties[] = [
 				typeOptions: { minValue: 0.01, numberPrecision: 2 },
 				default: 0.5,
 				description:
-					'The most this request may cost. If it would cost more, nothing is downloaded and the job fails with the price.',
+					'The most this request may cost, transcript included. If it would cost more, nothing is downloaded and the job fails with the price.',
 			},
 			{
 				displayName: 'Transcript Language',
@@ -275,7 +296,51 @@ export const fieldProperties: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				placeholder: 'en',
-				description: 'Two-letter language code for the transcript, e.g. es',
+				description:
+					'Spoken language code, e.g. es or pt-BR. Leave empty to use the video’s own captions and detect the spoken language. Needs Include Transcript.',
+			},
+			{
+				displayName: 'Transcript Max Speakers',
+				name: 'transcriptSpeakersExpected',
+				type: 'number',
+				typeOptions: { minValue: 1, maxValue: 50 },
+				default: 2,
+				description:
+					'With Transcript Speaker Labels, the most people who speak. Too low merges people; leave it out when unsure.',
+			},
+			{
+				displayName: 'Transcript Mode',
+				name: 'transcriptMode',
+				type: 'options',
+				options: [
+					{
+						name: 'Auto: Captions, Else Speech-to-Text',
+						value: 'auto',
+						description:
+							'The video’s captions ($0.003), or speech-to-text ($0.01 per minute) when it has none',
+					},
+					{
+						name: 'Captions Only',
+						value: 'captions',
+						description:
+							'Never pays for speech-to-text. With no captions, the import still succeeds and the transcript is skipped, free.',
+					},
+					{
+						name: 'Speech-to-Text',
+						value: 'ai',
+						description: 'Always transcribe the audio ($0.01 per minute)',
+					},
+				],
+				default: 'auto',
+				description: 'Where the transcript comes from. Needs Include Transcript.',
+			},
+			{
+				displayName: 'Transcript Speaker Labels',
+				name: 'transcriptSpeakerLabels',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to label who is speaking: each segment gets a speaker (A, B, ...). Always uses speech-to-text ($0.01 per minute). Needs Include Transcript.',
 			},
 			{
 				displayName: 'Video Quality',
@@ -323,53 +388,58 @@ export const fieldProperties: INodeProperties[] = [
 				default: '',
 				placeholder: 'en',
 				description:
-					'Two-letter language code, e.g. es. Picks the caption track or the spoken language.',
+					'Spoken language code, e.g. es or pt-BR. Picks the caption track and the speech-to-text language. Leave empty to use the video’s own captions and detect the spoken language.',
 			},
 			{
 				displayName: 'Max Cost (USD)',
 				name: 'maxCostDollars',
 				type: 'number',
-				typeOptions: { minValue: 0.01, numberPrecision: 2 },
+				typeOptions: { minValue: 0.003, numberPrecision: 3 },
 				default: 1,
 				description:
-					'Cap for speech-to-text. If it would cost more, the job fails with the estimate.',
+					'The most this transcript may cost. If it would cost more, the job fails with the estimate and nothing is charged.',
 			},
 			{
-				displayName: 'Source',
-				name: 'provider',
+				displayName: 'Max Speakers',
+				name: 'speakersExpected',
+				type: 'number',
+				typeOptions: { minValue: 1, maxValue: 50 },
+				default: 2,
+				description:
+					'With Speaker Labels, the most people who speak. Too low merges people; leave it out when unsure.',
+			},
+			{
+				displayName: 'Mode',
+				name: 'mode',
 				type: 'options',
 				options: [
 					{
-						name: 'AssemblyAI (Key Saved in Importly)',
-						value: 'assemblyai',
-					},
-					{
-						name: 'Captions, Else Importly Speech-to-Text',
+						name: 'Auto: Captions, Else Speech-to-Text',
 						value: 'auto',
 						description:
-							'Use the video’s captions when it has them, otherwise transcribe the audio ($0.01 per minute). Set Max Cost to cap long videos.',
+							'The video’s captions ($0.003), or speech-to-text ($0.01 per minute) when it has none. Set Max Cost to cap long videos.',
 					},
 					{
-						name: 'Deepgram (Key Saved in Importly)',
-						value: 'deepgram',
-					},
-					{
-						name: 'Existing Captions',
+						name: 'Captions Only',
 						value: 'captions',
-						description: 'Use the video’s captions, including auto-generated ones. Cheapest.',
+						description: 'Never pays for speech-to-text. A video without captions fails, free.',
 					},
 					{
-						name: 'Importly Speech-to-Text',
-						value: 'importly',
-						description:
-							'Transcribe the audio, for videos without captions. No extra account needed.',
-					},
-					{
-						name: 'OpenAI (Key Saved in Importly)',
-						value: 'openai',
+						name: 'Speech-to-Text',
+						value: 'ai',
+						description: 'Always transcribe the audio ($0.01 per minute)',
 					},
 				],
-				default: 'captions',
+				default: 'auto',
+				description: 'Where the transcript comes from',
+			},
+			{
+				displayName: 'Speaker Labels',
+				name: 'speakerLabels',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to label who is speaking: each segment gets a speaker (A, B, ...). Always uses speech-to-text ($0.01 per minute).',
 			},
 			...waitOptions(600),
 		],
