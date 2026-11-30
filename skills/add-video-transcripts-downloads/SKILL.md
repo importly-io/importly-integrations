@@ -27,7 +27,7 @@ Find the framework and where server code lives (`package.json`, `requirements.tx
 Unless the user already said, ask which one, and wait:
 
 - **Import from URL**: download the video or audio file (`POST /import`). Links in the result expire after 7 days, so the app copies the file to its own storage, or uses `store: true` to deliver it to the user's S3-compatible bucket.
-- **Transcripts**: text with timestamped segments (`POST /transcribe`). Uses the video's own captions when it has them. For media without captions, `provider: "importly"` runs speech-to-text.
+- **Transcripts**: text with timestamped segments (`POST /transcribe`). By default (`mode: "auto"`) it uses the video's own captions when it has them ($0.003) and speech-to-text when it has none ($0.01 per minute). `mode: "captions"` never pays for speech-to-text (media without captions fails, free), `mode: "ai"` always uses it, and `speakerLabels: true` says who is speaking. Imports can include the transcript too (`includeTranscript`).
 - **Metadata**: `POST /metadata/basic` for a fast title, duration and thumbnail (link previews), or `POST /metadata` for formats, uploader and stats.
 
 ## 3. Get the code for this stack
@@ -44,7 +44,7 @@ Follow the project's own patterns (router, ORM, job table, error handling):
 1. A server route or backend function starts the job and stores `data.jobId` with the record. The browser calls this route, never Importly directly.
 2. Results arrive by webhook at a server route (`webhookUrl` must be a public `https://` URL). The result fields sit directly on `data` in the webhook (`data.mediaUrl`, `data.text`) and under `data.result` when polling. Only act on a `data.jobId` the app stored, and make the handler idempotent.
 3. Keep a polling fallback: `GET /<type>/status?id=<jobId>` every few seconds until `completed` or `failed`. Each webhook is sent once with no retries, so a missed delivery is caught here. During local development, when the app has no public URL, poll only.
-4. Handle `402` (balance too low: tell the user to top up) and `429` (wait, then retry). For links that end users submit, set `maxCostDollars` on imports and speech-to-text so one request can't run up the bill.
+4. Handle `402` (balance too low: tell the user to top up) and `429` (wait, then retry). For links that end users submit, set `maxCostDollars` on imports and transcripts so one long video can't run up the bill, or use `mode: "captions"` when the app should only ever pay for captions.
 5. If the project has `.env.example`, add `IMPORTLY_API_KEY=` to it with no value.
 
 ## 5. Key in place, then one real test

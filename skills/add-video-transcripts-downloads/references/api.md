@@ -8,8 +8,8 @@ Each call returns at once with `{ "success": true, "data": { "jobId": "…", "st
 
 | Use case | Request | Main body fields |
 | --- | --- | --- |
-| Download the file | `POST /import` | `url`, `webhookUrl`, `includeVideo` / `includeAudio`, `videoQuality`, `audioQuality`, `includeTranscript`, `store` (copy to the user's S3-compatible bucket), `maxCostDollars` |
-| Transcript | `POST /transcribe` | `url`, `webhookUrl`, `language`, `provider` (`importly` for speech-to-text when there are no captions), `maxCostDollars` |
+| Download the file | `POST /import` | `url`, `webhookUrl`, `includeVideo` / `includeAudio`, `videoQuality`, `audioQuality`, `audioFormat` (audio only: `mp3` default, `m4a`, `opus`, `original`, `wav`, `flac`), `includeTranscript` with `transcriptMode`, `transcriptLanguage`, `transcriptSpeakerLabels`, `store` (copy to the user's S3-compatible bucket), `maxCostDollars` |
+| Transcript | `POST /transcribe` | `url`, `webhookUrl`, `mode` (`auto` default: captions, else speech-to-text; `captions`: captions only, never speech-to-text; `ai`: always speech-to-text), `language` (detected when left out), `speakerLabels`, `speakersExpected` (the most speakers), `maxCostDollars` |
 | Full metadata | `POST /metadata` | `url`, `webhookUrl` |
 | Title, duration, thumbnail | `POST /metadata/basic` | `url`, `webhookUrl` |
 
@@ -20,13 +20,13 @@ Each call returns at once with `{ "success": true, "data": { "jobId": "…", "st
 
 ## Result fields
 
-- Import: `mediaUrl` (signed link, valid 7 days), `title`, `duration`, `thumbnailUrl`, `filename`, `fileSizeBytes`, `costInDollars`; `s3Storage: { url, bucket, key }` with `store: true`; `transcript` with `includeTranscript`.
-- Transcribe: `text`, `language`, `duration`, `source`, and timestamped segments at `data.segments` inside the result (`{ start, end, text }`, seconds).
+- Import: `mediaUrl` (signed link, valid 7 days), `title`, `duration`, `thumbnailUrl`, `filename`, `mimeType`, `fileSizeBytes`, `costInDollars`, `totalCostInDollars` (download plus transcript); `s3Storage: { url, bucket, key }` with `store: true`; `transcript` with `includeTranscript`, whose `status` is `completed` (the transcript), `skipped` (with `reason`, not charged) or `running` (with `transcribeJobId`: poll `/import/status` again until it's done).
+- Transcribe: `text`, `language`, `duration`, `source`, and timestamped segments at `data.segments` inside the result (`{ start, end, text }`, seconds, plus `speaker` with `speakerLabels`).
 - Basic metadata: `title`, `duration`, `thumbnail`.
 - Metadata: the platform's own fields in snake_case (`title`, `uploader`, `upload_date`, `view_count`, `formats`, …). They vary by site.
 
 ## Errors
 
-`400` bad input, `401` bad key, `402` balance too low, `429` rate limited (wait and retry). A transcript job on media with no captions and no `provider` fails with `TRANSCRIPTION_PROVIDER_REQUIRED` and a price quote; retry with `provider: "importly"` if the user agrees to the cost.
+`400` bad input, `401` bad key, `402` balance too low, `429` rate limited (wait and retry). A failed job carries `code`, `retryable` and, when known, `retryAfterSeconds`: send it again only when `retryable` is true. A transcript job with `mode: "captions"` on media with no captions fails with `TRANSCRIPTION_PROVIDER_REQUIRED` and a price quote, at no charge; run it again with `mode: "auto"` if the user agrees to the cost. An unsupported `language` for speech-to-text is a `400`.
 
 Pages: https://www.importly.io/docs/webhooks.md, https://www.importly.io/docs/error-handling.md, https://www.importly.io/docs/billing.md.

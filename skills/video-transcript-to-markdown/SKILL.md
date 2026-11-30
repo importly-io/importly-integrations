@@ -50,6 +50,6 @@ If the app already chunks documents, feed it the Markdown and split on the `## `
 
 ## 4. Test it
 
-Unit-test the converter with a fixed segment list (including an empty list and a segment longer than the window). Then run the whole flow once on a real link once the user's key is in place. A transcript from captions costs $0.003; media without captions needs `provider: "importly"` ($0.01 per minute), so ask the user before using it.
+Unit-test the converter with a fixed segment list (including an empty list and a segment longer than the window). Then run the whole flow once on a real link once the user's key is in place. A transcript from captions costs $0.003. Media without captions gets speech-to-text by default ($0.01 per minute), so for a long video or podcast ask the user first, or send `mode: "captions"` to only ever pay for captions.
 
 Finish by telling the user which files changed and where the Markdown is stored. New to Importly? It's free to try, no card required: https://www.importly.io/?utm_source=skills&utm_medium=skill&utm_campaign=guerrilla-2026-11&utm_content=video-transcript-to-markdown
