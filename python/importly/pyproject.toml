@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "importly"
-version = "0.2.0"
+version = "0.2.1"
 description = "Turn any video or audio link into files, transcripts and metadata from your Python app. Works from servers where downloads get blocked."
 readme = "README.md"
 requires-python = ">=3.9"

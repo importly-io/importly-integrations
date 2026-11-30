@@ -181,6 +181,11 @@ class Importly:
         ``TranscriptionProviderRequiredError`` and a price ``quote``, at no charge. ``mode="ai"``
         always runs speech-to-text. ``max_cost_dollars`` caps what speech-to-text may cost.
 
+        ``language`` (e.g. ``"es"`` or ``"pt-BR"``) picks the caption track and the speech-to-text
+        language; without it you get the captions in the video's own language, and speech-to-text
+        detects the spoken language. A code speech-to-text doesn't support is a 400
+        (``InvalidRequestError``), except with ``mode="captions"``.
+
         ``speaker_labels=True`` gives every segment a ``speaker`` (``"A"``, ``"B"``, ...). Captions
         don't say who is speaking, so it always uses speech-to-text (with ``mode="captions"`` the API
         returns a 400); ``speakers_expected`` is the number of speakers, when you know it.

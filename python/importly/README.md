@@ -45,7 +45,7 @@ for segment in transcript.segments:
     print(segment.speaker, segment.text)
 ```
 
-`language="es"` picks the caption track, or tells speech-to-text the language (English when you leave it out).
+`language="es"` (regional codes such as `"pt-BR"` work too) picks the caption track and the speech-to-text language. Leave it out to get the captions in the video's own language, and speech-to-text detects the spoken language; `transcript.language` says which it was. A code speech-to-text doesn't support raises `InvalidRequestError` ([supported languages](https://www.importly.io/docs/features/transcripts?utm_source=pypi&utm_medium=package&utm_campaign=guerrilla-2026-11#supported-languages)).
 
 ## File
 
@@ -64,7 +64,7 @@ Audio only: `include_video=False`. You get an mp3 by default; `audio_format` pic
 
 ```python
 audio = client.import_media(url, include_video=False, audio_format="original")
-print(audio.mime_type, audio.filename)  # e.g. audio/mp4 Me at the zoo.m4a
+print(audio.mime_type, audio.filename)  # e.g. audio/webm Me at the zoo.webm
 ```
 
 The file and its transcript in one job: `include_transcript=True`, with `transcript_mode`, `transcript_language`, `transcript_speaker_labels` and `transcript_speakers_expected` working like the `transcribe` options above. With `transcript_mode="captions"` and no captions, the import still succeeds and `result.transcript_skipped_reason` says why. `max_cost_dollars` caps the download and the transcript together; `result.total_cost_in_dollars` is what the job cost.
