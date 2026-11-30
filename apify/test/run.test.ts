@@ -95,6 +95,7 @@ test('download: sends the options, polls, and pushes one item per link', async (
 			mediaType: 'audio',
 			videoQuality: '1080p',
 			audioQuality: 'high',
+			audioFormat: 'original',
 		},
 		api.fetchImpl,
 	);
@@ -106,6 +107,7 @@ test('download: sends the options, polls, and pushes one item per link', async (
 		url: 'https://youtu.be/jNQXAC9IVRw',
 		includeVideo: false,
 		audioQuality: 'high',
+		audioFormat: 'original',
 	});
 	assert.equal(api.calls[0].auth, 'Bearer imp_live_test');
 	assert.equal(api.calls[1].path, '/import/status?id=job-1');
@@ -113,6 +115,50 @@ test('download: sends the options, polls, and pushes one item per link', async (
 	assert.equal(items[0].status, 'completed');
 	assert.equal(items[0].mediaUrl, 'https://storage.example.com/a.mp3');
 	assert.equal(items[0].mediaUrlExpiresAt, '2026-12-04T10:00:00.000Z');
+});
+
+test('download: audio file type only with audio only; transcript options only with the transcript', () => {
+	assert.deepEqual(
+		download.buildBody('https://a.example/1', {
+			mediaType: 'video',
+			audioFormat: 'mp3',
+			transcriptMode: 'captions',
+			transcriptSpeakerLabels: true,
+		}),
+		{ url: 'https://a.example/1' },
+	);
+	assert.deepEqual(
+		download.buildBody('https://a.example/1', {
+			includeTranscript: true,
+			transcriptMode: 'captions',
+			transcriptLanguage: ' es ',
+			transcriptSpeakerLabels: true,
+		}),
+		{
+			url: 'https://a.example/1',
+			includeTranscript: true,
+			transcriptMode: 'captions',
+			transcriptLanguage: 'es',
+			transcriptSpeakerLabels: true,
+		},
+	);
+	assert.equal(
+		download.toItem('https://a.example/1', { jobId: 'j', result: { mimeType: 'audio/mpeg' } }, {})
+			.mimeType,
+		'audio/mpeg',
+	);
+});
+
+test('transcript: sends mode auto by default and speaker labels when asked', () => {
+	assert.deepEqual(transcript.buildBody('https://a.example/1', {}), {
+		url: 'https://a.example/1',
+		mode: 'auto',
+	});
+	assert.deepEqual(transcript.buildBody('https://a.example/1', { mode: 'ai', speakerLabels: true }), {
+		url: 'https://a.example/1',
+		mode: 'ai',
+		speakerLabels: true,
+	});
 });
 
 test('a bad API key stops the run with a clear message', async () => {

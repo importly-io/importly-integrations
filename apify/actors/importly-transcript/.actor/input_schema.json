@@ -44,7 +44,13 @@
 			"title": "Language",
 			"type": "string",
 			"editor": "textfield",
-			"description": "Two-letter language code, e.g. en, es or de. Picks the caption track and the speech-to-text language. English when empty."
+			"description": "Spoken language code, e.g. en, es or pt-BR. Picks the caption track and the speech-to-text language. When empty, the video's own captions are used and the spoken language is detected."
+		},
+		"speakerLabels": {
+			"title": "Label speakers",
+			"type": "boolean",
+			"default": false,
+			"description": "Mark who is speaking: each segment gets a speaker (A, B, ...). Always uses speech-to-text ($0.01 per minute), even when the video has captions."
 		},
 		"includeSegments": {
 			"title": "Include timestamped segments",

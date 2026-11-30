@@ -80,6 +80,29 @@
 			"default": "medium",
 			"description": "Highest audio bitrate to download."
 		},
+		"audioFormat": {
+			"title": "Audio file type",
+			"type": "string",
+			"editor": "select",
+			"enum": [
+				"mp3",
+				"m4a",
+				"opus",
+				"original",
+				"wav",
+				"flac"
+			],
+			"enumTitles": [
+				"MP3 (plays everywhere)",
+				"M4A (AAC)",
+				"Opus",
+				"Original audio, not converted (fastest)",
+				"WAV (lossless, large)",
+				"FLAC (lossless, large)"
+			],
+			"default": "mp3",
+			"description": "For \"Audio only\": the file type you get. Converting costs nothing extra."
+		},
 		"compatibleCodecs": {
 			"title": "Plays everywhere (H.264 / AAC)",
 			"type": "boolean",
@@ -90,13 +113,36 @@
 			"title": "Also get the transcript",
 			"type": "boolean",
 			"default": false,
-			"description": "Add a timestamped transcript from the captions to each item. Billed like a transcript."
+			"description": "Add a timestamped transcript to each item. Billed like a transcript."
+		},
+		"transcriptMode": {
+			"title": "Transcript source",
+			"type": "string",
+			"editor": "select",
+			"enum": [
+				"auto",
+				"captions",
+				"ai"
+			],
+			"enumTitles": [
+				"Captions, or speech-to-text when there are none",
+				"Captions only (no transcript when a video has none)",
+				"Always speech-to-text"
+			],
+			"default": "auto",
+			"description": "Captions cost $0.003 per video, speech-to-text $0.01 per minute of media. With captions only, a video without them still downloads and its transcript is skipped, free."
 		},
 		"transcriptLanguage": {
 			"title": "Transcript language",
 			"type": "string",
 			"editor": "textfield",
-			"description": "Two-letter language code for the transcript, e.g. en or es. English when empty."
+			"description": "Spoken language code for the transcript, e.g. en, es or pt-BR. When empty, the video's own captions are used and the spoken language is detected."
+		},
+		"transcriptSpeakerLabels": {
+			"title": "Label speakers in the transcript",
+			"type": "boolean",
+			"default": false,
+			"description": "Mark who is speaking in each transcript segment. Always uses speech-to-text ($0.01 per minute)."
 		},
 		"maxCostDollars": {
 			"title": "Max cost per link (USD)",

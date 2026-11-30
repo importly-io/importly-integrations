@@ -22,7 +22,8 @@ Transcript scrapers break in two ways. Many videos have no captions at all (most
 | **Links** | One or more video or audio page links |
 | **Importly API key** | Your key from [importly.io](https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors). Stored as a secret |
 | **Transcript source** | `auto` (default): captions, or speech-to-text when there are none. `captions`: captions only. `ai`: always speech-to-text |
-| **Language** | Two-letter code such as `en`, `es` or `de`. English when empty |
+| **Language** | Spoken language code such as `en`, `es` or `pt-BR`. When empty, the video's own captions are used and the spoken language is detected |
+| **Label speakers** | Marks who is speaking in each segment (`speaker`: `A`, `B`, ...). Always uses speech-to-text |
 | **Include timestamped segments** | Adds `segments` (start, end, text) to each item. On by default |
 | **Max cost per link** | Optional cap in dollars for speech-to-text. A link that would cost more fails instead of running |
 | **Timeout per link**, **Links at once** | Run settings |

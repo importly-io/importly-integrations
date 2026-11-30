@@ -39,12 +39,18 @@ export const download: ActorDefinition = {
 		if (input.mediaType === 'videoOnly') body.includeAudio = false;
 		if (input.mediaType !== 'audio') copyIfSet(input, body, { videoQuality: 'videoQuality' });
 		if (input.mediaType !== 'videoOnly') copyIfSet(input, body, { audioQuality: 'audioQuality' });
+		// The API takes audioFormat on audio-only imports only (a 400 with video).
+		if (input.mediaType === 'audio') copyIfSet(input, body, { audioFormat: 'audioFormat' });
 		if (input.compatibleCodecs === true) body.compatibleCodecs = true;
 		if (input.fitQualityToBalance === true) body.fitQualityToBalance = true;
 		setMaxCost(input, body);
 		if (input.includeTranscript === true) {
 			body.includeTranscript = true;
-			copyIfSet(input, body, { transcriptLanguage: 'transcriptLanguage' });
+			copyIfSet(input, body, {
+				transcriptMode: 'transcriptMode',
+				transcriptLanguage: 'transcriptLanguage',
+			});
+			if (input.transcriptSpeakerLabels === true) body.transcriptSpeakerLabels = true;
 		}
 		return body;
 	},
@@ -61,6 +67,7 @@ export const download: ActorDefinition = {
 				? undefined
 				: new Date(completedAt + SEVEN_DAYS_MS).toISOString(),
 			filename: result.filename,
+			mimeType: result.mimeType,
 			fileSizeBytes: result.fileSizeBytes,
 			duration: result.duration,
 			videoCodec: result.videoCodec,
@@ -83,6 +90,7 @@ export const transcript: ActorDefinition = {
 	buildBody(url, input) {
 		const body: Json = { url, mode: input.mode ?? 'auto' };
 		copyIfSet(input, body, { language: 'language' });
+		if (input.speakerLabels === true) body.speakerLabels = true;
 		setMaxCost(input, body);
 		return body;
 	},

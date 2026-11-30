@@ -24,8 +24,9 @@ Downloading media from a server is where most pipelines break. Sites block reque
 | **What to download** | Video with audio, audio only, or video without audio |
 | **Video quality** | Highest resolution, from `144p` to `2160p`, or `best`. Default `720p` |
 | **Audio quality** | `low` (up to 64 kbps) to `best`. Default `medium` (up to 128 kbps) |
+| **Audio file type** | For audio only: `mp3` (default), `m4a`, `opus`, `wav`, `flac`, or `original` (the source audio, not converted) |
 | **Plays everywhere (H.264 / AAC)** | Prefer files that play in Safari, iOS, QuickTime and video editors |
-| **Also get the transcript** | Adds a timestamped transcript to each item |
+| **Also get the transcript** | Adds a timestamped transcript to each item. **Transcript source**: captions, or speech-to-text when there are none (default), captions only, or always speech-to-text. **Label speakers in the transcript** marks who is speaking. The item's `transcript.status` is `completed`, `skipped` (with a `reason`, not charged) or `running` |
 | **Max cost per link** | Optional cap in dollars, at least `0.01`. A link that would cost more fails before anything is downloaded, and you're charged only the $0.003 price check |
 | **Timeout per link**, **Links at once** | Run settings |
 
