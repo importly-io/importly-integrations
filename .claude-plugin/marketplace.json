@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "importly",
-      "source": "./",
+      "source": "./claude-plugin",
       "description": "Add video downloads, transcripts and metadata to your app with the Importly API."
     }
   ]

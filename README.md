@@ -47,7 +47,7 @@ MIT licensed.
 
 ## What's in this repo
 
-- `skills/` and `.claude-plugin/`: the skills and Claude Code plugin above (repo root, so `npx skills add` and `/plugin marketplace add` find them)
+- `claude-plugin/`: the skills and Claude Code plugin above, in their own folder so the Claude directory can list them (`npx skills add` and `/plugin marketplace add` still find them from the repo root, via `.claude-plugin/marketplace.json`)
 - `python/`: the Python SDK (`importly`) and the LangChain (`langchain-importly`) and LlamaIndex (`llama-index-readers-importly`) loaders. See [python/README.md](python/README.md)
 - `n8n/`: moved. The n8n community node (`n8n-nodes-importly`) and its three ready-made workflows now live in [importly-io/n8n-nodes-importly](https://github.com/importly-io/n8n-nodes-importly)
 - `apify/`: three Apify Store Actors, [Importly Download](https://apify.com/importly/importly-download), [Importly Transcript](https://apify.com/importly/importly-transcript) and [Importly Metadata](https://apify.com/importly/importly-metadata). One shared codebase (`apify/src`), one folder per Actor under `apify/actors/` with its `.actor/` definition and Store README; the platform builds each from this repo (`#main:apify/actors/<name>`). `cd apify && npm test` runs the unit tests

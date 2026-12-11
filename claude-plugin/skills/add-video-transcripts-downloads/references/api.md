@@ -1,6 +1,6 @@
 # Importly API in short
 
-Base URL `https://api.importly.io`. Every request sends `Authorization: Bearer $IMPORTLY_API_KEY` from server code. The full reference is https://www.importly.io/docs/api-reference.md; when this file and the docs differ, the docs win.
+Base URL `https://api.importly.io`. Every request sends `Authorization: Bearer YOUR_API_KEY` from server code. The full reference is https://www.importly.io/docs/api-reference.md; when this file and the docs differ, the docs win.
 
 ## Start a job
 
