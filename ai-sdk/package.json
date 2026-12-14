@@ -1,0 +1,74 @@
+{
+  "name": "importly-ai-sdk",
+  "version": "0.1.0",
+  "description": "Importly tools for the Vercel AI SDK: turn any video or audio link into files, transcripts and metadata.",
+  "keywords": [
+    "ai-sdk",
+    "vercel-ai",
+    "ai",
+    "tools",
+    "agent",
+    "llm",
+    "video",
+    "audio",
+    "transcript",
+    "transcription",
+    "metadata",
+    "download",
+    "youtube",
+    "podcast",
+    "importly"
+  ],
+  "homepage": "https://www.importly.io/?utm_source=npm&utm_medium=package&utm_campaign=ai-sdk",
+  "bugs": {
+    "url": "https://github.com/importly-io/importly-integrations/issues",
+    "email": "support@importly.io"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/importly-io/importly-integrations.git",
+    "directory": "ai-sdk"
+  },
+  "license": "MIT",
+  "author": "Importly <support@importly.io>",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "tsc -p tsconfig.test.json && vitest run",
+    "prepublishOnly": "npm test && npm run build"
+  },
+  "peerDependencies": {
+    "ai": "^5.0.0 || ^6.0.0 || ^7.0.0",
+    "zod": "^3.25.76 || ^4.1.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "ai": "^7.1.5",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
