@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pydantic-ai-importly"
+version = "0.1.0"
+description = "Importly tools for Pydantic AI agents: turn any video or audio link into files, transcripts and metadata."
+readme = "README.md"
+requires-python = ">=3.10,<4.0"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Importly", email = "support@importly.io" }]
+keywords = ["pydantic-ai", "toolset", "agents", "transcript", "youtube", "video", "audio", "podcast", "metadata"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Framework :: AsyncIO",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
+dependencies = [
+  "importly>=0.2.0,<0.3",
+  "pydantic-ai-slim>=1.0.0,<3",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7", "pytest-asyncio>=0.23"]
+
+[project.urls]
+Homepage = "https://www.importly.io/?utm_source=pypi&utm_medium=package&utm_campaign=pydantic-ai"
+Documentation = "https://www.importly.io/docs?utm_source=pypi&utm_medium=package&utm_campaign=pydantic-ai"
+Repository = "https://github.com/importly-io/importly-integrations/tree/main/python/pydantic-ai-importly"
+Issues = "https://github.com/importly-io/importly-integrations/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["pydantic_ai_importly"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["live: calls the real Importly API (needs IMPORTLY_LIVE_TEST=1 and IMPORTLY_API_KEY)"]
