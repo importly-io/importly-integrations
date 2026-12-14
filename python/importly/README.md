@@ -167,6 +167,8 @@ All of them inherit from `ImportlyError`. A wrong or removed keyword option rais
 
 ## Changes
 
+0.2.3: `start_import` / `import_media` take `clip={"start": ..., "end": ...}` to import just part of a video, charged for that part only.
+
 0.2.2: an import's transcript can still be running when the file is ready. `result.transcript_status` (`"completed"`, `"running"` or `"skipped"`) and `result.transcript_job_id` say so, and `import_media` / `wait_for_import` wait for a running transcript (`wait_for_transcript=False` to skip that). In 0.2.1 a running transcript showed up as `result.transcript = None` with no reason.
 
 ## Upgrading from 0.1

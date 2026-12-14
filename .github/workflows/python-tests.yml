@@ -25,7 +25,7 @@ jobs:
           PYTHON_VERSION: ${{ matrix.python }}
         run: ./scripts/test.sh
 
-  # importly supports Python 3.9 (the loaders need 3.10+), so test the SDK on its own there.
+  # importly supports Python 3.9 (the loaders and the toolset need 3.10+), so test the SDK on its own there.
   sdk-oldest-python:
     runs-on: ubuntu-latest
     steps:

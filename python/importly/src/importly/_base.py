@@ -51,6 +51,7 @@ _IMPORT_FIELDS = {
     "storage_filename": "storageFilename",
     "storage_bucket": "storageBucket",
     "storage_class": "storageClass",
+    "clip": "clip",  # {"start": ..., "end": ...}: just that part of the video
 }
 
 _TRANSCRIBE_FIELDS = {
