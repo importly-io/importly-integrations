@@ -2,7 +2,7 @@
 
 Importly tools for the [Vercel AI SDK](https://ai-sdk.dev): let your model turn any video or audio link into a file, a transcript or metadata.
 
-Works with links from YouTube, TikTok, X, Instagram, Vimeo, podcasts and 1,000+ other sites.
+Works with links from YouTube, TikTok, X, Instagram, Vimeo, podcasts and 1,000+ other sites, including from servers where downloads usually get blocked.
 
 ## Install
 
@@ -19,7 +19,7 @@ import { generateText, isStepCount } from 'ai'
 import { importlyTools } from 'importly-ai-sdk'
 
 const { text } = await generateText({
-  model: 'google/gemini-3.1-pro-preview', // any model with tool calling
+  model: 'openai/gpt-5', // any model with tool calling
   tools: importlyTools(),
   stopWhen: isStepCount(5),
   prompt: 'Summarize https://www.youtube.com/watch?v=UNP03fDSj1U with timestamps for each part.',
