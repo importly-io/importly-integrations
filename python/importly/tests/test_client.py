@@ -310,6 +310,12 @@ def test_import_accepts_compatible_codecs_and_fit_quality_to_balance():
     assert api.json_body(0) == {"url": URL, "videoQuality": "1080p", "compatibleCodecs": True, "fitQualityToBalance": True}
 
 
+def test_import_sends_clip():
+    api = FakeAPI().on("POST", "/import", ok({"jobId": JOB, "status": "queued", "message": "q"}))
+    make(api).start_import(URL, clip={"start": 75, "end": "2:30"})
+    assert api.json_body(0) == {"url": URL, "clip": {"start": 75, "end": "2:30"}}
+
+
 def test_job_failed_error_exposes_retryable_and_retry_after():
     api = (
         FakeAPI()

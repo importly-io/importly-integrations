@@ -144,7 +144,10 @@ class Importly:
         ``audio_quality``, ``audio_format``, ``compatible_codecs``, ``max_cost_dollars``,
         ``fit_quality_to_balance``, ``webhook_url``, ``include_transcript``, ``transcript_mode``,
         ``transcript_language``, ``transcript_speaker_labels``, ``transcript_speakers_expected``,
-        ``store``, ``storage_path``, ``storage_filename``, ``storage_bucket``, ``storage_class``.
+        ``store``, ``storage_path``, ``storage_filename``, ``storage_bucket``, ``storage_class``, ``clip``.
+
+        ``clip={"start": 75, "end": "2:30"}`` (seconds or timestamps; either end can be left out) imports
+        just that part of the video, cut to the exact frame, and you pay for that part only.
 
         ``audio_format`` (``original``, ``mp3`` (default), ``m4a``, ``opus``, ``wav``, ``flac``) is for
         audio-only imports (``include_video=False``); ``original`` keeps the source's audio as it is.

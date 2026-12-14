@@ -15,7 +15,6 @@ from importly import (
     NotFoundError,
     QueuedJob,
 )
-from importly._base import ENDPOINTS, build_body
 
 # Errors about the link or the request that the model should hear about (and can
 # often work around), returned as {"error": ...}. Everything else (bad API key,
@@ -114,14 +113,9 @@ class ImportlyToolset(FunctionToolset[Any]):
         return _import_output(result, clip)
 
     async def _start_import(self, url: str, options: Dict[str, Any], clip: Dict[str, Any]) -> QueuedJob:
-        if not clip:
-            return await self.client.start_import(url, **options)
-        # The importly SDK has no clip option yet, so send the API's `clip` field with the
-        # SDK's own request body and transport (same auth, retries and errors).
-        body = build_body("import", url, options)
-        body["clip"] = clip
-        data = await self.client._request("POST", ENDPOINTS["import"][0], json=body)
-        return QueuedJob.from_dict(data)
+        if clip:
+            options = {**options, "clip": clip}
+        return await self.client.start_import(url, **options)
 
     async def get_transcript(self, url: str, language: Optional[str] = None) -> Dict[str, Any]:
         """Get the transcript of a video or audio link.

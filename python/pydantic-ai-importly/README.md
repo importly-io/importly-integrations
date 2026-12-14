@@ -20,8 +20,8 @@ from pydantic_ai_importly import ImportlyToolset
 agent = Agent("openai:gpt-5", toolsets=[ImportlyToolset()])
 
 result = agent.run_sync(
-    "Summarize https://www.youtube.com/watch?v=jNQXAC9IVRw, "
-    "then give me an audio file of the part about the trunks."
+    "Summarize https://www.youtube.com/watch?v=jNQXAC9IVRw "
+    "and give me an audio file of its first 10 seconds."
 )
 print(result.output)
 ```
@@ -38,7 +38,7 @@ print(result.output)
 
 Links that can't be read (private, removed, no speech) come back to the model as `{"error": "..."}`. A missing API key or an empty balance raises, so your app sees it.
 
-Works with YouTube, TikTok, X, Instagram, Vimeo, podcasts and 1,000+ other sites, from your servers too.
+Works with YouTube, TikTok, X, Instagram, Vimeo, podcasts and 1,000+ other sites, including from servers where downloads usually get blocked.
 
 ## Links
 
