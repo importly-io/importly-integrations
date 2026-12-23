@@ -9,6 +9,20 @@ pip install importly
 export IMPORTLY_API_KEY=...
 ```
 
+## Coming from youtube-transcript-api or yt-dlp?
+
+If your code works on your laptop but fails once it runs on a server, a cloud function, a CI job or an agent sandbox - `RequestBlocked`, `HTTP Error 403: Sign in to confirm you're not a bot`, `HTTP 429`, or an empty transcript - that's the datacenter IP being blocked, not a bug in your code. Importly runs the request and returns the file, transcript or metadata from any server:
+
+```python
+from importly import Importly
+
+client = Importly()  # reads IMPORTLY_API_KEY
+transcript = client.transcribe("https://www.youtube.com/watch?v=jNQXAC9IVRw")
+print(transcript.text)
+```
+
+The same key and the same call work from AWS Lambda, GitHub Actions, a VPS or a Docker container.
+
 ## Transcript
 
 ```python
@@ -166,6 +180,8 @@ You can also do it in steps yourself: `start_import` / `get_import` / `wait_for_
 All of them inherit from `ImportlyError`. A wrong or removed keyword option raises `TypeError` before anything is sent.
 
 ## Changes
+
+0.2.4: README only, no code changes.
 
 0.2.3: `start_import` / `import_media` take `clip={"start": ..., "end": ...}` to import just part of a video, charged for that part only.
 
