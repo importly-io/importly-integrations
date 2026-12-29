@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tiktokapi-importly"
+version = "0.1.0"
+description = "TikTok videos, video details and profile listings in Python from any server, with TikTokApi's names. For where TikTokApi fails with EmptyResponseException. No browser or ms_token. Unofficial."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Importly", email = "support@importly.io" }]
+keywords = ["TikTokApi", "tiktok", "tiktok-api", "tiktok-download", "video", "download", "EmptyResponseException", "ms_token", "server"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Framework :: AsyncIO",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Topic :: Multimedia :: Video",
+  "Typing :: Typed",
+]
+dependencies = [
+  "importly>=0.2.4,<0.3",
+  "httpx>=0.24,<1",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7", "pytest-asyncio>=0.23"]
+
+[project.urls]
+Homepage = "https://www.importly.io/?utm_source=pypi&utm_medium=package&utm_campaign=tiktokapi"
+Documentation = "https://www.importly.io/docs?utm_source=pypi&utm_medium=package&utm_campaign=tiktokapi"
+Repository = "https://github.com/importly-io/importly-integrations/tree/main/python/tiktokapi-importly"
+Issues = "https://github.com/importly-io/importly-integrations/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tiktokapi_importly"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["live: calls the real Importly API (needs IMPORTLY_LIVE_TEST=1 and IMPORTLY_API_KEY)"]

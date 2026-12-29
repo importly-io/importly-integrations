@@ -1,17 +1,19 @@
 # Publishes one Python package from python/ to PyPI with trusted publishing (OIDC, no token).
 #
-# PyPI (pending) trusted publishers are registered for importly, langchain-importly and
-# llama-index-readers-importly with: owner importly-io, repo importly-integrations,
+# PyPI trusted publishers are registered for every package below with: owner importly-io, repo importly-integrations,
 # workflow publish-python.yml, no environment. Keep this filename and don't add an environment.
-# pydantic-ai-importly needs the same pending publisher added on PyPI before its first release.
+# A new package needs the same pending publisher added on PyPI before its first release. Add and release new
+# packages one at a time: PyPI drops a second pending publisher with the same repo and workflow.
 #
 # Release one package by pushing a tag whose version matches its pyproject.toml:
 #   python-importly-v0.1.0
 #   python-langchain-importly-v0.1.0
 #   python-llama-index-readers-importly-v0.1.0
 #   python-pydantic-ai-importly-v0.1.0
+#   python-youtube-transcript-api-importly-v0.1.0
+#   python-tiktokapi-importly-v0.1.0
 # or run it by hand (Actions > Publish Python package > Run workflow) and pick the package.
-# Publish importly first: the loaders and the toolset depend on it.
+# Publish importly first: the other packages depend on it.
 name: Publish Python package
 
 on:
@@ -21,6 +23,8 @@ on:
       - "python-langchain-importly-v*"
       - "python-llama-index-readers-importly-v*"
       - "python-pydantic-ai-importly-v*"
+      - "python-youtube-transcript-api-importly-v*"
+      - "python-tiktokapi-importly-v*"
   workflow_dispatch:
     inputs:
       package:
@@ -32,6 +36,8 @@ on:
           - langchain-importly
           - llama-index-readers-importly
           - pydantic-ai-importly
+          - youtube-transcript-api-importly
+          - tiktokapi-importly
 
 permissions:
   contents: read
@@ -58,7 +64,7 @@ jobs:
             tag_version="${name##*-v}"          # 0.1.0
           fi
           case "$package" in
-            importly|langchain-importly|llama-index-readers-importly|pydantic-ai-importly) ;;
+            importly|langchain-importly|llama-index-readers-importly|pydantic-ai-importly|youtube-transcript-api-importly|tiktokapi-importly) ;;
             *) echo "Unknown package: $package"; exit 1 ;;
           esac
           version=$(python3 -c "import tomllib,sys; print(tomllib.load(open(sys.argv[1],'rb'))['project']['version'])" "python/$package/pyproject.toml")

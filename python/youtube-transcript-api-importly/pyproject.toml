@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "youtube-transcript-api-importly"
+version = "0.1.0"
+description = "Drop-in for youtube-transcript-api on servers where it fails with RequestBlocked or IpBlocked. Same names, same results, through the Importly API. Unofficial."
+readme = "README.md"
+requires-python = ">=3.9,<3.15"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Importly", email = "support@importly.io" }]
+keywords = ["youtube-transcript-api", "youtube", "transcript", "captions", "subtitles", "RequestBlocked", "IpBlocked", "aws", "server"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Topic :: Multimedia :: Video",
+  "Typing :: Typed",
+]
+dependencies = [
+  "importly>=0.2.4,<0.3",
+  "youtube-transcript-api>=1.0,<2",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://www.importly.io/?utm_source=pypi&utm_medium=package&utm_campaign=youtube-transcript-api"
+Documentation = "https://www.importly.io/docs?utm_source=pypi&utm_medium=package&utm_campaign=youtube-transcript-api"
+Repository = "https://github.com/importly-io/importly-integrations/tree/main/python/youtube-transcript-api-importly"
+Issues = "https://github.com/importly-io/importly-integrations/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["youtube_transcript_api_importly"]
+
+[tool.pytest.ini_options]
+markers = ["live: calls the real Importly API (needs IMPORTLY_LIVE_TEST=1 and IMPORTLY_API_KEY)"]
