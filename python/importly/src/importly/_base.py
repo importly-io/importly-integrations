@@ -28,6 +28,7 @@ ENDPOINTS: Dict[str, Tuple[str, str]] = {
     "transcribe": ("/transcribe", "/transcribe/status"),
     "metadata": ("/metadata", "/metadata/status"),
     "basic-metadata": ("/metadata/basic", "/metadata/basic/status"),
+    "collection": ("/collection", "/collection/status"),
 }
 
 _IMPORT_FIELDS = {
@@ -67,11 +68,16 @@ _TRANSCRIBE_FIELDS = {
 
 _METADATA_FIELDS = {"webhook_url": "webhookUrl"}
 
+_COLLECTION_FIELDS = {"limit": "limit", "cursor": "cursor", "webhook_url": "webhookUrl"}
+
+MAX_COLLECTION_PAGE = 200
+
 FIELDS_BY_TYPE = {
     "import": _IMPORT_FIELDS,
     "transcribe": _TRANSCRIBE_FIELDS,
     "metadata": _METADATA_FIELDS,
     "basic-metadata": _METADATA_FIELDS,
+    "collection": _COLLECTION_FIELDS,
 }
 
 

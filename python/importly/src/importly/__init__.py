@@ -29,6 +29,8 @@ from ._errors import (
 from ._types import (
     Balance,
     BasicMetadata,
+    CollectionItem,
+    CollectionPage,
     ImportResult,
     JobStatus,
     Metadata,
@@ -61,6 +63,8 @@ __all__ = [
     "JobTimeoutError",
     "Balance",
     "BasicMetadata",
+    "CollectionItem",
+    "CollectionPage",
     "ImportResult",
     "JobStatus",
     "Metadata",

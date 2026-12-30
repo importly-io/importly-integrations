@@ -303,6 +303,73 @@ class BasicMetadata:
 
 
 @dataclass(frozen=True)
+class CollectionItem:
+    """One video, track or episode of a collection. ``url`` is ready for the other jobs.
+
+    ``duration`` and ``title`` are ``None`` where the site's list doesn't have them.
+    When ``is_collection`` is true the item is a list itself: send it to ``collection``.
+    """
+
+    id: str
+    url: str
+    title: Optional[str] = None
+    duration: Optional[float] = None
+    is_live: Optional[bool] = None
+    is_collection: bool = False
+    raw: Dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "CollectionItem":
+        return cls(
+            id=str(data.get("id") or ""),
+            url=str(data.get("url") or ""),
+            title=data.get("title"),
+            duration=_float(data.get("duration")),
+            is_live=data.get("isLive"),
+            is_collection=bool(data.get("isCollection")),
+            raw=dict(data),
+        )
+
+
+@dataclass(frozen=True)
+class CollectionPage:
+    """One page of a playlist, channel, profile, album or podcast feed.
+
+    Pass ``next_cursor`` as ``cursor``, with the same link, for the next page; it is
+    ``None`` on the last one. ``truncated`` is true when the collection is longer
+    than can be listed (5,000 items).
+    """
+
+    items: List[CollectionItem] = field(default_factory=list)
+    next_cursor: Optional[str] = None
+    truncated: bool = False
+    id: Optional[str] = None
+    url: Optional[str] = None
+    title: Optional[str] = None
+    uploader: Optional[str] = None
+    item_count: Optional[int] = None
+    cost_in_dollars: Optional[float] = None
+    raw: Dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "CollectionPage":
+        about = data.get("collection")
+        collection: Mapping[str, Any] = about if isinstance(about, Mapping) else {}
+        return cls(
+            items=[CollectionItem.from_dict(i) for i in (data.get("items") or []) if isinstance(i, Mapping)],
+            next_cursor=data.get("nextCursor"),
+            truncated=bool(data.get("truncated")),
+            id=collection.get("id"),
+            url=collection.get("url"),
+            title=collection.get("title"),
+            uploader=collection.get("uploader"),
+            item_count=_int(collection.get("itemCount")),
+            cost_in_dollars=_float(data.get("costInDollars")),
+            raw=dict(data),
+        )
+
+
+@dataclass(frozen=True)
 class Balance:
     balance: float
     currency: str = "USD"
@@ -317,7 +384,7 @@ class JobStatus:
     """One poll of a job's ``/status`` endpoint.
 
     ``result`` is the typed result once ``status == "completed"`` (an
-    ``ImportResult``, ``Transcript``, ``Metadata`` or ``BasicMetadata``).
+    ``ImportResult``, ``Transcript``, ``Metadata``, ``BasicMetadata`` or ``CollectionPage``).
     ``code``, ``message`` and ``documentation_url`` are set when it failed.
     """
 
@@ -348,6 +415,7 @@ RESULT_PARSERS = {
     "transcribe": Transcript.from_dict,
     "metadata": Metadata.from_dict,
     "basic-metadata": BasicMetadata.from_dict,
+    "collection": CollectionPage.from_dict,
 }
 
 

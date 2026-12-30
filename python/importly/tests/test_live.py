@@ -1,6 +1,6 @@
 """Calls the real API. Opt in with IMPORTLY_LIVE_TEST=1 and IMPORTLY_API_KEY.
 
-Costs about $0.006 per run (one caption transcript and one basic metadata job).
+Costs about $0.012 per run (a caption transcript, a basic metadata job and two collection pages).
 """
 
 import os
@@ -27,3 +27,11 @@ def test_live_basic_metadata_and_transcript():
         transcript = client.transcribe(URL, mode="captions", timeout=300)
         assert transcript.text
         assert transcript.segments
+
+
+def test_live_collection():
+    with Importly() as client:
+        first = client.collection("https://www.tiktok.com/@nasa", limit=2)
+        second = client.collection("https://www.tiktok.com/@nasa", limit=2, cursor=first.next_cursor)
+        ids = [item.id for item in first.items + second.items]
+        assert len(set(ids)) == 4

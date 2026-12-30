@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tiktokapi-importly"
-version = "0.1.0"
+version = "0.1.1"
 description = "TikTok videos, video details and profile listings in Python from any server, with TikTokApi's names. For where TikTokApi fails with EmptyResponseException. No browser or ms_token. Unofficial."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -23,7 +23,7 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
-  "importly>=0.2.4,<0.3",
+  "importly>=0.2.5,<0.3",
   "httpx>=0.24,<1",
 ]
 

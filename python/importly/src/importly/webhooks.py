@@ -110,8 +110,8 @@ class WebhookEvent:
     """One webhook delivery.
 
     ``result`` is typed by ``job_type``: ``ImportResult`` (import),
-    ``Transcript`` (transcribe), ``Metadata`` (metadata) or ``BasicMetadata``
-    (basic-metadata). It is ``None`` when the job failed.
+    ``Transcript`` (transcribe), ``Metadata`` (metadata), ``BasicMetadata``
+    (basic-metadata) or ``CollectionPage`` (collection). It is ``None`` when the job failed.
     """
 
     job_id: str

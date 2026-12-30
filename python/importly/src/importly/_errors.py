@@ -65,7 +65,8 @@ class InvalidRequestError(APIError):
 
 
 class InvalidURLError(InvalidRequestError):
-    """400 with ``INVALID_URL`` (or ``PLAYLIST_NOT_SUPPORTED``): the media URL was rejected."""
+    """400 with ``INVALID_URL``, ``PLAYLIST_NOT_SUPPORTED``, ``NOT_A_COLLECTION`` or
+    ``COLLECTION_NOT_SUPPORTED``: the URL was rejected."""
 
 
 class AuthenticationError(APIError):
@@ -193,7 +194,7 @@ def error_from_response(status_code: int, body: Any) -> APIError:
     if status_code == 429:
         return RateLimitError(message, **kwargs)
     if status_code == 400:
-        if code in ("INVALID_URL", "PLAYLIST_NOT_SUPPORTED"):
+        if code in ("INVALID_URL", "PLAYLIST_NOT_SUPPORTED", "NOT_A_COLLECTION", "COLLECTION_NOT_SUPPORTED"):
             return InvalidURLError(message, **kwargs)
         return InvalidRequestError(message, **kwargs)
     if status_code >= 500:

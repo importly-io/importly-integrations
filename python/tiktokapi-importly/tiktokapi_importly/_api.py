@@ -1,18 +1,14 @@
 from __future__ import annotations
 
 import re
-import time
 from datetime import datetime
 from typing import Any, AsyncIterator, Dict, List, Mapping, Optional, Union
 
 import httpx
-from importly import AsyncImportly, JobFailedError, JobTimeoutError
+from importly import AsyncImportly, CollectionItem, JobFailedError
 
 from .exceptions import InvalidResponseException, NotFoundException, NotSupportedException
 
-_MAX_PAGE = 200
-_POLL_SECONDS = 2.0
-_WAIT_SECONDS = 600.0
 _DOWNLOAD_TIMEOUT = httpx.Timeout(30.0, read=120.0)
 
 # About the link. Any other failed job (balance, billing, our own errors) is raised as it is.
@@ -108,30 +104,6 @@ class TikTokApi:
     async def make_request(self, *args: Any, **kwargs: Any) -> Any:
         raise NotSupportedException("api.make_request()")
 
-    async def _list_page(self, url: str, limit: int, cursor: Optional[str]) -> Dict[str, Any]:
-        # The importly SDK has no method for POST /collection yet
-        body = {"url": url, "limit": limit, **({"cursor": cursor} if cursor else {})}
-        job_id = (await self._client._request("POST", "/collection", json=body))["jobId"]
-        deadline = time.monotonic() + _WAIT_SECONDS
-        while True:
-            job = await self._client._request("GET", "/collection/status", params={"id": job_id})
-            if job.get("status") == "completed":
-                return job["result"]
-            if job.get("status") == "failed":
-                raise _translate(
-                    JobFailedError(
-                        str(job.get("message") or "The listing failed."),
-                        job_id=job_id,
-                        job_type="collection",
-                        code=job.get("code"),
-                        documentation_url=job.get("documentationUrl"),
-                        raw=job,
-                    )
-                )
-            if time.monotonic() > deadline:
-                raise JobTimeoutError(f"collection job {job_id} is still running.", job_id=job_id, job_type="collection")
-            await self._client._sleep(_POLL_SECONDS)
-
 
 class Hashtag:
     """A hashtag in a video's caption. Listing a hashtag's videos isn't available."""
@@ -170,17 +142,11 @@ class User:
         if not handle:
             raise TypeError("You must provide the username or sec_uid to list a user's videos.")
         url = f"https://www.tiktok.com/@{handle}"
-        found, page_cursor = 0, None
-        while found < count:
-            page = await self._api._list_page(url, min(count - found, _MAX_PAGE), page_cursor)
-            for item in page.get("items") or []:
-                if found >= count:
-                    return
-                found += 1
-                yield Video(self._api, url=item["url"], _data=_listed_video(item, self))
-            page_cursor = page.get("nextCursor")
-            if not page_cursor:
-                return
+        try:
+            async for item in self._api._client.collection_items(url, max_items=count):
+                yield Video(self._api, url=item.url, _data=_listed_video(item, self))
+        except JobFailedError as error:
+            raise _translate(error) from error
 
     async def info(self, **kwargs: Any) -> Dict[str, Any]:
         raise NotSupportedException("user.info()")
@@ -322,13 +288,13 @@ def _video_data(metadata: Mapping[str, Any]) -> Dict[str, Any]:
     )
 
 
-def _listed_video(item: Mapping[str, Any], user: User) -> Dict[str, Any]:
+def _listed_video(item: CollectionItem, user: User) -> Dict[str, Any]:
     return _present(
         {
-            "id": item.get("id"),
-            "desc": item.get("title") or "",
-            "createTime": _created_at(item.get("id")),
+            "id": item.id,
+            "desc": item.title or "",
+            "createTime": _created_at(item.id),
             "author": _present({"uniqueId": user.username, "id": user.user_id, "secUid": user.sec_uid}),
-            "video": _present({"duration": item.get("duration")}),
+            "video": _present({"duration": item.duration}),
         }
     )

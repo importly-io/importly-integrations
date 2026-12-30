@@ -68,6 +68,14 @@ def test_parse_basic_metadata_webhook():
     assert isinstance(event.result, BasicMetadata) and event.result.title == "T"
 
 
+def test_parse_collection_webhook():
+    item = {"id": "a", "url": "https://x.example/a", "title": None, "duration": None, "isLive": None, "isCollection": True}
+    data = {"jobId": "j5", "type": "collection", "status": "completed", "collection": {"title": "L"}, "items": [item], "nextCursor": None, "truncated": True}
+    event = parse_webhook({"success": True, "data": data})
+    assert event.job_type == "collection" and event.result.title == "L" and event.result.truncated
+    assert event.result.items[0].is_collection and event.result.items[0].duration is None
+
+
 def test_parse_failed_webhook():
     body = {"success": False, "data": {"jobId": "j4", "type": "basic-metadata", "status": "failed", "code": "INVALID_URL", "message": "Invalid or unsupported URL."}}
     event = parse_webhook(body)

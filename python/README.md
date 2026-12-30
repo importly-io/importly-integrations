@@ -4,7 +4,7 @@ Turn any video or audio link into files, transcripts and metadata from your Pyth
 
 | Package | Install | What it is |
 | --- | --- | --- |
-| [`importly`](importly/) | `pip install importly` | The SDK: import (file), transcribe, metadata, basic metadata; sync and async; webhooks; typed results and errors |
+| [`importly`](importly/) | `pip install importly` | The SDK: import (file), transcribe, metadata, basic metadata, playlists and channels; sync and async; webhooks; typed results and errors |
 | [`langchain-importly`](langchain-importly/) | `pip install langchain-importly` | `ImportlyLoader`, a LangChain document loader for video and audio links |
 | [`llama-index-readers-importly`](llama-index-readers-importly/) | `pip install llama-index-readers-importly` | `ImportlyReader`, a LlamaIndex reader for video and audio links |
 | [`pydantic-ai-importly`](pydantic-ai-importly/) | `pip install pydantic-ai-importly` | `ImportlyToolset`, Pydantic AI tools to import media (whole or a clip), get transcripts and metadata |
@@ -24,7 +24,7 @@ for chunk in transcript.chunks(60):
 ```bash
 cd python
 ./scripts/test.sh            # unit tests for all six packages, HTTP mocked (needs uv)
-IMPORTLY_LIVE_TEST=1 IMPORTLY_API_KEY=... ./scripts/test.sh   # also hits the real API, about $0.05
+IMPORTLY_LIVE_TEST=1 IMPORTLY_API_KEY=... ./scripts/test.sh   # also hits the real API, about $0.06
 ```
 
 The other packages depend on `importly` from PyPI; `test.sh` installs the local copy first. Shared test fakes are in `_testing/`.

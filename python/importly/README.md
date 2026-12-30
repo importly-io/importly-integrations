@@ -112,6 +112,26 @@ print(meta.title, meta.uploader, meta.view_count)
 print(meta.raw)                       # every field the source returned
 ```
 
+## Playlists, channels and feeds
+
+List a YouTube playlist or channel, a TikTok profile, an album or a podcast feed. Each item's `url` is ready for the calls above:
+
+```python
+for item in client.collection_items("https://www.tiktok.com/@nasa", max_items=20):
+    print(item.title, item.duration, item.url)
+```
+
+It gets up to 200 items at a time and costs $0.003 each time. Leave `max_items` out for the whole list, up to 5,000 items. To page yourself, for example behind a "Load more" button:
+
+```python
+page = client.collection(url, limit=50)
+print(page.title, page.item_count, len(page.items))
+if page.next_cursor:
+    more = client.collection(url, limit=50, cursor=page.next_cursor)
+```
+
+Skip items with `is_live` set until the stream ends, and list items with `is_collection` set (an album on an artist's page) with `collection_items` again. [Which links work](https://www.importly.io/docs/features/collections?utm_source=pypi&utm_medium=package&utm_campaign=guerrilla-2026-11).
+
 ## Async
 
 ```python
@@ -158,7 +178,7 @@ def importly_webhook():
 
 `verify_signature(body, header, secret)` does just the check and returns a bool. A delivery that doesn't get a 2xx within 10 seconds is retried for about 21 hours with the same `Importly-Webhook-Id` header, so skip ids you've already handled. `client.get_job(job_type, job_id)` returns a job's current state if you need to check one yourself. Webhook URLs must be public `https://`, so in local development, poll instead.
 
-You can also do it in steps yourself: `start_import` / `get_import` / `wait_for_import`, and the same for `transcription`, `metadata` and `basic_metadata`.
+You can also do it in steps yourself: `start_import` / `get_import` / `wait_for_import`, and the same for `transcription`, `metadata`, `basic_metadata` and `collection`.
 
 ## Errors
 
@@ -167,7 +187,7 @@ You can also do it in steps yourself: `start_import` / `get_import` / `wait_for_
 | `MissingAPIKeyError` | No `api_key` and no `IMPORTLY_API_KEY` | Set the variable |
 | `AuthenticationError` (401) | Wrong API key | Check `IMPORTLY_API_KEY` |
 | `InsufficientBalanceError` (402) | Balance too low to start the job (`balance_required`) | Add credits |
-| `InvalidURLError` (400, `INVALID_URL`, `PLAYLIST_NOT_SUPPORTED`) | The link isn't a valid URL, or it's a playlist | Fix the URL |
+| `InvalidURLError` (400, `INVALID_URL`, `PLAYLIST_NOT_SUPPORTED`, `NOT_A_COLLECTION`, `COLLECTION_NOT_SUPPORTED`) | The link isn't a valid URL, it's a playlist where one video is needed, or it isn't a list `collection` can read | Fix the URL |
 | `NotFoundError` (404) | No job with that id on this account | Check the job id |
 | `InvalidRequestError` (400) | Another bad parameter | Fix the request |
 | `RateLimitError` (429) | Over the hourly limit (`retry_after` seconds) | Retried automatically when the wait is under a minute |
@@ -180,6 +200,8 @@ You can also do it in steps yourself: `start_import` / `get_import` / `wait_for_
 All of them inherit from `ImportlyError`. A wrong or removed keyword option raises `TypeError` before anything is sent.
 
 ## Changes
+
+0.2.5: `collection` and `collection_items` list playlists, channels, profiles, albums and podcast feeds. `parse_webhook` reads collection webhooks.
 
 0.2.4: README only, no code changes.
 
@@ -198,7 +220,7 @@ All of them inherit from `ImportlyError`. A wrong or removed keyword option rais
 
 ## Pricing
 
-Pay as you go from a credit balance: transcripts from captions and metadata are $0.003 per link, speech-to-text $0.01 per minute, downloads $0.002 per MB (min $0.01). See [pricing](https://www.importly.io/pricing?utm_source=pypi&utm_medium=package&utm_campaign=guerrilla-2026-11).
+Pay as you go from a credit balance: transcripts from captions and metadata are $0.003 per link, collection listings $0.003 per page of up to 200 items, speech-to-text $0.01 per minute, downloads $0.002 per MB (min $0.01). See [pricing](https://www.importly.io/pricing?utm_source=pypi&utm_medium=package&utm_campaign=guerrilla-2026-11).
 
 ## Links
 

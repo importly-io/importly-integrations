@@ -462,3 +462,64 @@ def test_api_400_for_a_misplaced_field_is_an_invalid_request_error():
     api = FakeAPI().on("POST", "/import", err(400, "audioFormat is only for audio-only imports", "INVALID_REQUEST"))
     with pytest.raises(InvalidRequestError, match="audioFormat"):
         make(api).start_import(URL, audio_format="mp3")
+
+
+def collection_page(numbers, cursor=None):
+    items = [{"id": str(n), "url": f"https://x.example/{n}", "title": f"v{n}", "duration": 9, "isLive": None, "isCollection": False} for n in numbers]
+    about = {"id": "PL1", "url": "https://x.example/list", "title": "List", "uploader": "Me", "itemCount": 250}
+    return {"collection": about, "items": items, "nextCursor": cursor, "truncated": False, "costInDollars": 0.003}
+
+
+def collection_api(*pages) -> FakeAPI:
+    api = FakeAPI().on("POST", "/collection", ok({"jobId": JOB, "status": "queued"}))
+    return api.on("GET", "/collection/status", *[ok({"jobId": JOB, "status": "completed", "result": p}) for p in pages])
+
+
+def posted(api: FakeAPI):
+    return [api.json_body(i) for i, r in enumerate(api.requests) if r.method == "POST"]
+
+
+def test_collection_returns_a_typed_page():
+    api = collection_api(collection_page([1, 2], "next"))
+    page = make(api).collection(URL, limit=2, cursor="abc")
+    assert posted(api) == [{"url": URL, "limit": 2, "cursor": "abc"}]
+    assert (page.title, page.uploader, page.item_count, page.next_cursor, page.truncated) == ("List", "Me", 250, "next", False)
+    assert (page.items[0].id, page.items[0].url, page.items[0].duration, page.items[0].is_live) == ("1", "https://x.example/1", 9.0, None)
+
+
+def test_collection_items_reads_every_page():
+    api = collection_api(collection_page(range(200), "c1"), collection_page(range(200, 250)))
+    assert [i.id for i in make(api).collection_items(URL)] == [str(n) for n in range(250)]
+    assert posted(api) == [{"url": URL, "limit": 200}, {"url": URL, "limit": 200, "cursor": "c1"}]
+
+
+def test_collection_items_asks_only_for_what_it_needs():
+    api = collection_api(collection_page(range(200), "c1"), collection_page(range(200, 210), "c2"))
+    assert len(list(make(api).collection_items(URL, max_items=210))) == 210
+    assert [b["limit"] for b in posted(api)] == [200, 10]
+    assert list(make(FakeAPI()).collection_items(URL, max_items=0)) == []
+
+
+def test_collection_items_never_returns_more_than_max_items():
+    assert len(list(make(collection_api(collection_page(range(5), "c1"))).collection_items(URL, max_items=3))) == 3
+
+
+def test_collection_items_fetches_the_next_page_only_when_reached():
+    api = collection_api(collection_page([1, 2], "c1"), collection_page([3]))
+    items = make(api).collection_items(URL)
+    next(items), next(items)
+    assert len(posted(api)) == 1
+
+
+async def test_async_collection_items():
+    api = collection_api(collection_page(range(200), "c1"), collection_page(range(200, 205), "c2"))
+    async with AsyncImportly("k", http_client=api.async_client()) as client:
+        assert len([i async for i in client.collection_items(URL, max_items=205)]) == 205
+        assert [b["limit"] for b in posted(api)] == [200, 5]
+        assert (await client.collection(URL)).title == "List"
+
+
+@pytest.mark.parametrize("code", ["NOT_A_COLLECTION", "COLLECTION_NOT_SUPPORTED"])
+def test_collection_link_refusals_are_invalid_url_errors(code):
+    with pytest.raises(InvalidURLError):
+        make(FakeAPI().on("POST", "/collection", err(400, "no", code))).collection(URL)

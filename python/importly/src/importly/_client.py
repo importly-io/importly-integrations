@@ -8,15 +8,16 @@ Every job is asynchronous on the server. Each job type has three calls:
 - ``wait_for_<job>(job_id)`` polls until it finishes and returns the typed
   result, raising ``JobFailedError`` or ``JobTimeoutError``.
 
-The one-call helpers ``import_media``, ``transcribe``, ``metadata`` and
-``basic_metadata`` start a job and wait for it.
+The one-call helpers ``import_media``, ``transcribe``, ``metadata``,
+``basic_metadata`` and ``collection`` start a job and wait for it.
+``collection_items`` goes through every page of a collection.
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, AsyncIterator, Callable, Dict, Iterator, List, Optional
 
 import httpx
 
@@ -25,6 +26,7 @@ from ._base import (
     DEFAULT_TIMEOUT,
     DEFAULT_WAIT_TIMEOUT,
     ENDPOINTS,
+    MAX_COLLECTION_PAGE,
     ClientConfig,
     build_body,
     parse_response,
@@ -39,6 +41,8 @@ from ._types import (
     FINAL_STATUSES,
     Balance,
     BasicMetadata,
+    CollectionItem,
+    CollectionPage,
     ImportResult,
     JobStatus,
     Metadata,
@@ -110,7 +114,7 @@ class Importly:
         return QueuedJob.from_dict(data)
 
     def get_job(self, job_type: str, job_id: str) -> JobStatus:
-        """Poll any job by type (``import``, ``transcribe``, ``metadata``, ``basic-metadata``)."""
+        """Poll any job by type (``import``, ``transcribe``, ``metadata``, ``basic-metadata``, ``collection``)."""
         data = self._request("GET", ENDPOINTS[job_type][1], params={"id": job_id})
         return status_or_raise(job_type, job_id, data)
 
@@ -274,6 +278,53 @@ class Importly:
         """Title, duration and thumbnail only: faster, for link previews and import forms."""
         job = self.start_basic_metadata(url)
         return self.wait_for_basic_metadata(job.job_id, timeout=timeout, poll_interval=poll_interval)
+
+    # -- collection ------------------------------------------------------
+
+    def start_collection(
+        self, url: str, *, limit: Optional[int] = None, cursor: Optional[str] = None, webhook_url: Optional[str] = None
+    ) -> QueuedJob:
+        return self._start("collection", url, {"limit": limit, "cursor": cursor, "webhook_url": webhook_url})
+
+    def get_collection(self, job_id: str) -> JobStatus:
+        return self.get_job("collection", job_id)
+
+    def wait_for_collection(self, job_id: str, **wait: Any) -> CollectionPage:
+        return self.wait_for_job("collection", job_id, **wait)
+
+    def collection(
+        self,
+        url: str,
+        *,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
+        timeout: float = DEFAULT_WAIT_TIMEOUT,
+        poll_interval: float = 2.0,
+    ) -> CollectionPage:
+        """One page of a playlist, channel, profile, album or podcast feed. $0.003 per page.
+
+        ``limit`` is the page size, 1 to 200 (the API's default is 50). For the next page,
+        send the same ``url`` with ``cursor=page.next_cursor``."""
+        job = self.start_collection(url, limit=limit, cursor=cursor)
+        return self.wait_for_collection(job.job_id, timeout=timeout, poll_interval=poll_interval)
+
+    def collection_items(
+        self, url: str, *, max_items: Optional[int] = None, timeout: float = DEFAULT_WAIT_TIMEOUT, poll_interval: float = 2.0
+    ) -> Iterator[CollectionItem]:
+        """Every item of a collection, or the first ``max_items``.
+
+        Gets pages of up to 200 items as you go, so stopping early costs less: $0.003
+        per page. ``timeout`` is for each page."""
+        remaining, cursor = max_items, None
+        while remaining is None or remaining > 0:
+            limit = MAX_COLLECTION_PAGE if remaining is None else min(remaining, MAX_COLLECTION_PAGE)
+            page = self.collection(url, limit=limit, cursor=cursor, timeout=timeout, poll_interval=poll_interval)
+            yield from page.items[:remaining]
+            if remaining is not None:
+                remaining -= len(page.items)
+            cursor = page.next_cursor
+            if not cursor:
+                return
 
     # -- account ---------------------------------------------------------
 
@@ -444,6 +495,44 @@ class AsyncImportly:
     async def basic_metadata(self, url: str, *, timeout: float = DEFAULT_WAIT_TIMEOUT, poll_interval: float = 1.0) -> BasicMetadata:
         job = await self.start_basic_metadata(url)
         return await self.wait_for_basic_metadata(job.job_id, timeout=timeout, poll_interval=poll_interval)
+
+    async def start_collection(
+        self, url: str, *, limit: Optional[int] = None, cursor: Optional[str] = None, webhook_url: Optional[str] = None
+    ) -> QueuedJob:
+        return await self._start("collection", url, {"limit": limit, "cursor": cursor, "webhook_url": webhook_url})
+
+    async def get_collection(self, job_id: str) -> JobStatus:
+        return await self.get_job("collection", job_id)
+
+    async def wait_for_collection(self, job_id: str, **wait: Any) -> CollectionPage:
+        return await self.wait_for_job("collection", job_id, **wait)
+
+    async def collection(
+        self,
+        url: str,
+        *,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
+        timeout: float = DEFAULT_WAIT_TIMEOUT,
+        poll_interval: float = 2.0,
+    ) -> CollectionPage:
+        job = await self.start_collection(url, limit=limit, cursor=cursor)
+        return await self.wait_for_collection(job.job_id, timeout=timeout, poll_interval=poll_interval)
+
+    async def collection_items(
+        self, url: str, *, max_items: Optional[int] = None, timeout: float = DEFAULT_WAIT_TIMEOUT, poll_interval: float = 2.0
+    ) -> AsyncIterator[CollectionItem]:
+        remaining, cursor = max_items, None
+        while remaining is None or remaining > 0:
+            limit = MAX_COLLECTION_PAGE if remaining is None else min(remaining, MAX_COLLECTION_PAGE)
+            page = await self.collection(url, limit=limit, cursor=cursor, timeout=timeout, poll_interval=poll_interval)
+            for item in page.items[:remaining]:
+                yield item
+            if remaining is not None:
+                remaining -= len(page.items)
+            cursor = page.next_cursor
+            if not cursor:
+                return
 
     async def balance(self) -> Balance:
         return Balance.from_dict(await self._request("GET", "/balance"))
