@@ -1,8 +1,8 @@
 {
 	"actorSpecification": 1,
 	"name": "importly-download",
-	"title": "Importly Download",
-	"description": "Turn video and audio links into downloadable MP4, WebM or MP3 files. Works on YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites, from servers where downloads usually get blocked.",
+	"title": "YouTube, TikTok & Instagram Video Downloader API",
+	"description": "Turn video and audio links into downloadable MP4, WebM or MP3 files: YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites. Works from servers where downloads usually get blocked. Free to try, no card required.",
 	"version": "0.1",
 	"buildTag": "latest",
 	"defaultMemoryMbytes": 256,

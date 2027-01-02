@@ -1,8 +1,8 @@
 {
 	"actorSpecification": 1,
 	"name": "importly-transcript",
-	"title": "Importly Transcript",
-	"description": "Get the transcript of any video or audio link, with timestamped segments. Uses the captions when there are any and speech-to-text when there are none. YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites.",
+	"title": "Video & Podcast Transcript API: YouTube, TikTok",
+	"description": "Get the transcript of any video or audio link with timestamped segments: YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites. Uses captions when there are any and speech-to-text when there are none. Free to try, no card required.",
 	"version": "0.1",
 	"buildTag": "latest",
 	"defaultMemoryMbytes": 256,

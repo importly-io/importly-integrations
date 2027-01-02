@@ -254,7 +254,7 @@ const CONSOLE_TERMS: [RegExp, string][] = [
 ];
 
 export function inConsoleTerms(code: string, message: string, details: Json = {}): string {
-	if (code === 'TRANSCRIPTION_PROVIDER_REQUIRED') {
+	if (code === 'TRANSCRIPTION_PROVIDER_REQUIRED' || code === 'CAPTIONS_NOT_AVAILABLE') {
 		const quote = (details.quote ?? {}) as Json;
 		const cost =
 			typeof quote.estimatedCostDollars === 'number'

@@ -11,9 +11,8 @@ Every platform needs its own scraper, each one breaks when the site changes, and
 ## What you can do with it
 
 - Show link previews (title, thumbnail, duration) when users paste a video link into your app
-- Track views, likes and comments on YouTube, TikTok or Instagram videos over time with a scheduled run
 - Check a link's length and whether it's live before you download or transcribe it
-- Build a dataset of a channel's or a campaign's videos for analysis
+- Fill in the title, channel and description when someone adds a video to your app or CMS
 
 ## Input
 
@@ -21,7 +20,7 @@ Every platform needs its own scraper, each one breaks when the site changes, and
 | --- | --- |
 | **Links** | One or more video or audio page links |
 | **Importly API key** | Your key from [importly.io](https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors). Stored as a secret |
-| **Detail** | `basic`: title, duration, thumbnail and whether it's live (fastest). `standard` (default): plus description, channel, upload date, views, likes, comments and tags. `full`: everything the source has, including every available format |
+| **Detail** | `basic`: title, duration, thumbnail and whether it's live (fastest). `standard` (default): plus description, channel, upload date, views, likes, comments and tags. `full`: everything the source has, which depends on the site |
 | **Timeout per link**, **Links at once** | Run settings |
 
 Example input:

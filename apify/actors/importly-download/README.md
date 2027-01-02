@@ -11,8 +11,8 @@ Downloading media from a server is where most pipelines break. Sites block reque
 ## What you can do with it
 
 - Save videos your users link to into your own storage, a Google Drive or an S3 bucket (chain it to an Apify integration)
-- Pull audio-only MP3s from YouTube or podcast links for transcription, clipping or analysis
-- Archive TikTok, Instagram and X videos for a research or monitoring dataset
+- Pull audio-only MP3s from YouTube or podcast links for transcription or editing
+- Let people in your app import a TikTok, Instagram or X video by pasting its link
 - Get the file and its transcript in one step with **Also get the transcript**
 
 ## Input

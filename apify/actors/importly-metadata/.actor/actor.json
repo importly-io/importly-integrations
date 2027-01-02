@@ -1,8 +1,8 @@
 {
 	"actorSpecification": 1,
 	"name": "importly-metadata",
-	"title": "Importly Metadata",
-	"description": "Get the title, channel, duration, upload date, views, likes, tags and thumbnail of any video or audio link without downloading it. YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites.",
+	"title": "Video Metadata API: YouTube, TikTok, Instagram",
+	"description": "Get the title, channel, duration, upload date, views, likes, tags and thumbnail of any video or audio link without downloading it: YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites. Free to try, no card required.",
 	"version": "0.1",
 	"buildTag": "latest",
 	"defaultMemoryMbytes": 256,

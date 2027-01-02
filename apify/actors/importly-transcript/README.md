@@ -10,9 +10,9 @@ Transcript scrapers break in two ways. Many videos have no captions at all (most
 
 ## What you can do with it
 
-- Feed YouTube or podcast transcripts into an LLM, a RAG index or a vector database
-- Build searchable archives of a channel's videos, with timestamps that link back to the moment
-- Turn TikTok and Instagram videos without captions into text for research or content analysis
+- Turn a YouTube video or podcast episode into an article, show notes or a summary with an LLM
+- Let people in your app search a video and jump to the moment something is said
+- Get text from TikTok and Instagram videos that have no captions
 - Summarize, translate or clip long videos from their timestamped segments
 
 ## Input

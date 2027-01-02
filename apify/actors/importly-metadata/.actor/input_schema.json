@@ -34,7 +34,7 @@
 			"enumTitles": [
 				"Basic: title, duration, thumbnail, live (fastest)",
 				"Standard: plus description, channel, upload date, views, likes, tags",
-				"Full: everything the source has, including every available format"
+				"Full: everything the source has"
 			],
 			"default": "standard",
 			"sectionCaption": "Output",

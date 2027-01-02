@@ -163,13 +163,22 @@ export class ImportlyClient {
 	/**
 	 * Starts a job and polls it until it's `completed` (returns the status data)
 	 * or `failed` (throws). Throws JOB_TIMEOUT, with the job ID, when it runs past the timeout.
+	 * With `jobId` it picks up that job instead of starting one.
 	 */
 	async runJob(
 		kind: JobKind,
 		body: Json,
-		options: { timeoutSecs: number; pollIntervalSecs?: number },
+		options: {
+			timeoutSecs: number;
+			pollIntervalSecs?: number;
+			jobId?: string;
+			onStarted?: (jobId: string) => Promise<void>;
+			/** An import can finish before its transcript does: wait for that too. */
+			waitForTranscript?: boolean;
+		},
 	): Promise<Json> {
-		const jobId = await this.startJob(kind, body);
+		const jobId = options.jobId ?? (await this.startJob(kind, body));
+		if (!options.jobId) await options.onStarted?.(jobId);
 		const deadline = this.now() + options.timeoutSecs * 1000;
 		// Short jobs (captions, metadata) usually finish in a few seconds.
 		let intervalMs = 2000;
@@ -177,7 +186,12 @@ export class ImportlyClient {
 
 		while (true) {
 			const status = await this.getStatus(kind, jobId);
-			if (status.status === 'completed') return { ...status, jobId };
+			if (status.status === 'completed') {
+				const result = (status.result ?? {}) as Json;
+				const isTranscribing =
+					options.waitForTranscript && ((result.transcript ?? {}) as Json).status === 'running';
+				if (!isTranscribing || this.now() + intervalMs > deadline) return { ...status, jobId };
+			}
 			if (status.status === 'failed') throw jobFailedError(jobId, status);
 
 			if (this.now() + intervalMs > deadline) {
@@ -230,6 +244,7 @@ function jobFailedError(jobId: string, status: Json): ImportlyError {
 	const details: Json = {};
 	for (const key of [
 		'retryable',
+		'costInDollars',
 		'estimatedCostDollars',
 		'balanceDollars',
 		'affordableVideoQuality',
