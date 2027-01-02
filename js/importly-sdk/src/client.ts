@@ -321,7 +321,7 @@ export class Importly {
 		const body = parseJson(text);
 		if (!response.ok || body?.success === false) throw apiError(response, body ?? {});
 		if (!isRecord(body?.data)) {
-			throw connectionError("The response wasn't from the Importly API. Check baseUrl and any proxy in between.", { status: response.status });
+			throw connectionError("The response wasn't from the Importly API. Check baseUrl.", { status: response.status });
 		}
 		return { data: body.data, headers: response.headers };
 	}
