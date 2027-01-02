@@ -20,7 +20,7 @@
 			"type": "string",
 			"editor": "textfield",
 			"isSecret": true,
-			"description": "Your Importly API key (starts with imp_live_), needed to run. No key yet? <a href=\"https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors\" target=\"_blank\">Sign up at importly.io</a>, free to try with no card required, then copy the key from <a href=\"https://www.importly.io/dashboard/api-key\" target=\"_blank\">the API key page</a>. Usage is billed to your Importly credits."
+			"description": "Optional on a paid Apify plan: leave it empty to pay with your Apify account. On Apify's free plan a key is needed: <a href=\"https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors\" target=\"_blank\">sign up at importly.io</a>, free to try with no card required, then copy it from <a href=\"https://www.importly.io/dashboard/api-key\" target=\"_blank\">the API key page</a>. With a key, usage is billed to your Importly credits."
 		},
 		"mode": {
 			"title": "Transcript source",
@@ -38,7 +38,7 @@
 			],
 			"default": "auto",
 			"sectionCaption": "Transcript",
-			"description": "Captions cost $0.003 per video. Speech-to-text, for videos and podcasts without captions, costs $0.01 per minute of media."
+			"description": "Captions cost $0.004 per video. Speech-to-text, for videos and podcasts without captions, costs $0.0125 per minute of media. With your own Importly key: $0.003 and $0.01."
 		},
 		"language": {
 			"title": "Language",
@@ -50,7 +50,7 @@
 			"title": "Label speakers",
 			"type": "boolean",
 			"default": false,
-			"description": "Mark who is speaking: each segment gets a speaker (A, B, ...). Always uses speech-to-text ($0.01 per minute), even when the video has captions."
+			"description": "Mark who is speaking: each segment gets a speaker (A, B, ...). Always uses speech-to-text, even when the video has captions."
 		},
 		"includeSegments": {
 			"title": "Include timestamped segments",

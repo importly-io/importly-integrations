@@ -6,7 +6,7 @@ Get the details of any video or audio link without downloading it: title, descri
 
 Every platform needs its own scraper, each one breaks when the site changes, and sites block requests from cloud servers, so a scraper that works on your laptop fails on Apify or in production. Importly Metadata gives you one Actor for every site: send links, get clean metadata back.
 
-[Importly](https://www.importly.io) is free to try, no card required. [Get your API key](https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors), paste it into the input, and run.
+On a paid Apify plan, just add your links and run: you pay with your Apify account. On Apify's free plan, [get an Importly API key](https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors) (free to try, no card required) and paste it into the input.
 
 ## What you can do with it
 
@@ -19,7 +19,7 @@ Every platform needs its own scraper, each one breaks when the site changes, and
 | Field | What it does |
 | --- | --- |
 | **Links** | One or more video or audio page links |
-| **Importly API key** | Your key from [importly.io](https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors). Stored as a secret |
+| **Importly API key** | Optional on a paid Apify plan. With a key from [importly.io](https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors), the work is billed to your Importly credits instead. Stored as a secret |
 | **Detail** | `basic`: title, duration, thumbnail and whether it's live (fastest). `standard` (default): plus description, channel, upload date, views, likes, comments and tags. `full`: everything the source has, which depends on the site |
 | **Timeout per link**, **Links at once** | Run settings |
 
@@ -28,7 +28,6 @@ Example input:
 ```json
 {
 	"urls": ["https://www.youtube.com/watch?v=jNQXAC9IVRw"],
-	"apiKey": "imp_live_...",
 	"detail": "standard"
 }
 ```
@@ -60,15 +59,26 @@ One dataset item per link (`standard` detail):
 	"categories": ["Film & Animation"],
 	"webpage_url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
 	"is_live": false,
-	"platform": "youtube.com"
+	"platform": "youtube.com",
+	"chargedUsd": 0.004
 }
 ```
 
-Which fields exist depends on the site; `platform` is the site's domain, such as `youtube.com` or `tiktok.com`. A link that fails (removed, private, not a media page) gets an item with `"status": "failed"`, an `errorCode`, a plain-English `error` and a `documentationUrl`; the other links still run. A wrong API key or an empty balance stops the run with a message saying what to fix. Run it without a key and you get one item with `"status": "api_key_required"` and a link to get one.
+Which fields exist depends on the site; `platform` is the site's domain, such as `youtube.com` or `tiktok.com`. A link that fails (removed, private, not a media page) gets an item with `"status": "failed"`, an `errorCode`, a plain-English `error` and a `documentationUrl`; the other links still run. A wrong API key or an empty balance stops the run with a message saying what to fix. On Apify's free plan, a run without a key returns one item with `"status": "api_key_required"` and a link to get one.
 
 ## Pricing
 
-The Actor is free. Each lookup is billed to your Importly credits at $0.003. Apify bills only the small platform usage of the run. See [Importly pricing](https://www.importly.io/pricing?utm_source=apify&utm_medium=store&utm_campaign=apify-actors).
+You pay per result, with your Apify account:
+
+| What | Price |
+| --- | --- |
+| Each link looked up | $0.004 |
+
+Links that fail are free.
+
+Set a **maximum charge** for the run in Apify and the Actor stays within it: it never starts a link the rest of your limit can't pay for.
+
+With your own Importly API key, Apify charges nothing for results and the work is billed to your Importly credits: $0.003 per lookup. See [Importly pricing](https://www.importly.io/pricing?utm_source=apify&utm_medium=store&utm_campaign=apify-actors).
 
 ## Building an app?
 

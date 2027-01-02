@@ -20,7 +20,7 @@
 			"type": "string",
 			"editor": "textfield",
 			"isSecret": true,
-			"description": "Your Importly API key (starts with imp_live_), needed to run. No key yet? <a href=\"https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors\" target=\"_blank\">Sign up at importly.io</a>, free to try with no card required, then copy the key from <a href=\"https://www.importly.io/dashboard/api-key\" target=\"_blank\">the API key page</a>. Usage is billed to your Importly credits."
+			"description": "Optional on a paid Apify plan: leave it empty to pay with your Apify account. On Apify's free plan a key is needed: <a href=\"https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors\" target=\"_blank\">sign up at importly.io</a>, free to try with no card required, then copy it from <a href=\"https://www.importly.io/dashboard/api-key\" target=\"_blank\">the API key page</a>. With a key, usage is billed to your Importly credits."
 		},
 		"detail": {
 			"title": "Detail",
@@ -38,7 +38,7 @@
 			],
 			"default": "standard",
 			"sectionCaption": "Output",
-			"description": "How much to return per link. Each lookup costs $0.003."
+			"description": "How much to return per link. Each lookup costs $0.004, or $0.003 with your own Importly key."
 		},
 		"timeoutSecs": {
 			"title": "Timeout per link (seconds)",

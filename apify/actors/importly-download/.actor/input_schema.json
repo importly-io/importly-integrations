@@ -20,7 +20,7 @@
 			"type": "string",
 			"editor": "textfield",
 			"isSecret": true,
-			"description": "Your Importly API key (starts with imp_live_), needed to run. No key yet? <a href=\"https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors\" target=\"_blank\">Sign up at importly.io</a>, free to try with no card required, then copy the key from <a href=\"https://www.importly.io/dashboard/api-key\" target=\"_blank\">the API key page</a>. Usage is billed to your Importly credits."
+			"description": "Optional on a paid Apify plan: leave it empty to pay with your Apify account. On Apify's free plan a key is needed: <a href=\"https://www.importly.io/?utm_source=apify&utm_medium=store&utm_campaign=apify-actors\" target=\"_blank\">sign up at importly.io</a>, free to try with no card required, then copy it from <a href=\"https://www.importly.io/dashboard/api-key\" target=\"_blank\">the API key page</a>. With a key, usage is billed to your Importly credits."
 		},
 		"mediaType": {
 			"title": "What to download",
@@ -130,7 +130,7 @@
 				"Always speech-to-text"
 			],
 			"default": "auto",
-			"description": "Captions cost $0.003 per video, speech-to-text $0.01 per minute of media. With captions only, a video without them still downloads and its transcript is skipped, free."
+			"description": "Captions cost $0.004 per video, speech-to-text $0.0125 per minute of media ($0.003 and $0.01 with your own Importly key). With captions only, a video without them still downloads and its transcript is skipped, free."
 		},
 		"transcriptLanguage": {
 			"title": "Transcript language",
@@ -142,19 +142,19 @@
 			"title": "Label speakers in the transcript",
 			"type": "boolean",
 			"default": false,
-			"description": "Mark who is speaking in each transcript segment. Always uses speech-to-text ($0.01 per minute)."
+			"description": "Mark who is speaking in each transcript segment. Always uses speech-to-text."
 		},
 		"maxCostDollars": {
 			"title": "Max cost per link (USD)",
 			"type": "string",
 			"editor": "textfield",
-			"description": "Optional cap in dollars for each link, at least 0.01, e.g. 0.50. A link that would cost more fails with MAX_COST_EXCEEDED before anything is downloaded; only the $0.003 price check is charged."
+			"description": "Optional cap in dollars for each link, at least 0.0125, e.g. 0.50. A link that would cost more fails with MAX_COST_EXCEEDED before anything is downloaded; only the price check is charged."
 		},
 		"fitQualityToBalance": {
-			"title": "Lower the quality to fit my balance",
+			"title": "Lower the quality to fit my Importly balance",
 			"type": "boolean",
 			"default": false,
-			"description": "When your balance doesn't cover the chosen quality, download at the highest quality it covers instead of failing."
+			"description": "Only with your own Importly key. When your balance doesn't cover the chosen quality, download at the highest quality it covers instead of failing."
 		},
 		"timeoutSecs": {
 			"title": "Timeout per link (seconds)",

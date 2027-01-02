@@ -2,7 +2,7 @@
 	"actorSpecification": 1,
 	"name": "importly-transcript",
 	"title": "Video & Podcast Transcript API: YouTube, TikTok",
-	"description": "Get the transcript of any video or audio link with timestamped segments: YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites. Uses captions when there are any and speech-to-text when there are none. Free to try, no card required.",
+	"description": "Get the transcript of any video or audio link with timestamped segments: YouTube, TikTok, X, Instagram, podcasts and 1,000+ other sites. Uses captions when there are any and speech-to-text when there are none. Pay with your Apify account or your own Importly key.",
 	"version": "0.1",
 	"buildTag": "latest",
 	"defaultMemoryMbytes": 256,
@@ -39,6 +39,7 @@
 							"source",
 							"duration",
 							"text",
+							"chargedUsd",
 							"costInDollars",
 							"error"
 						]
@@ -66,11 +67,15 @@
 								"label": "Text"
 							},
 							"costInDollars": {
-								"label": "Cost (USD)",
+								"label": "Cost with own key (USD)",
 								"format": "number"
 							},
 							"error": {
 								"label": "Error"
+							},
+							"chargedUsd": {
+								"label": "Charged on Apify (USD)",
+								"format": "number"
 							}
 						}
 					}
