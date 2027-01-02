@@ -12,6 +12,7 @@
 #   python-pydantic-ai-importly-v0.1.0
 #   python-youtube-transcript-api-importly-v0.1.0
 #   python-tiktokapi-importly-v0.1.0
+#   python-yt-dlp-importly-v0.1.0
 # or run it by hand (Actions > Publish Python package > Run workflow) and pick the package.
 # Publish importly first: the other packages depend on it.
 name: Publish Python package
@@ -25,6 +26,7 @@ on:
       - "python-pydantic-ai-importly-v*"
       - "python-youtube-transcript-api-importly-v*"
       - "python-tiktokapi-importly-v*"
+      - "python-yt-dlp-importly-v*"
   workflow_dispatch:
     inputs:
       package:
@@ -38,6 +40,7 @@ on:
           - pydantic-ai-importly
           - youtube-transcript-api-importly
           - tiktokapi-importly
+          - yt-dlp-importly
 
 permissions:
   contents: read
@@ -64,7 +67,7 @@ jobs:
             tag_version="${name##*-v}"          # 0.1.0
           fi
           case "$package" in
-            importly|langchain-importly|llama-index-readers-importly|pydantic-ai-importly|youtube-transcript-api-importly|tiktokapi-importly) ;;
+            importly|langchain-importly|llama-index-readers-importly|pydantic-ai-importly|youtube-transcript-api-importly|tiktokapi-importly|yt-dlp-importly) ;;
             *) echo "Unknown package: $package"; exit 1 ;;
           esac
           version=$(python3 -c "import tomllib,sys; print(tomllib.load(open(sys.argv[1],'rb'))['project']['version'])" "python/$package/pyproject.toml")

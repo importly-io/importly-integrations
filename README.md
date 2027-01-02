@@ -48,7 +48,7 @@ MIT licensed.
 ## What's in this repo
 
 - `claude-plugin/`: the skills and Claude Code plugin above, in their own folder so the Claude directory can list them (`npx skills add` and `/plugin marketplace add` still find them from the repo root, via `.claude-plugin/marketplace.json`)
-- `python/`: the Python SDK (`importly`), the LangChain (`langchain-importly`) and LlamaIndex (`llama-index-readers-importly`) loaders, the Pydantic AI toolset (`pydantic-ai-importly`), and drop-ins for youtube-transcript-api (`youtube-transcript-api-importly`) and TikTokApi (`tiktokapi-importly`). See [python/README.md](python/README.md)
+- `python/`: the Python SDK (`importly`), the LangChain (`langchain-importly`) and LlamaIndex (`llama-index-readers-importly`) loaders, the Pydantic AI toolset (`pydantic-ai-importly`), drop-ins for youtube-transcript-api (`youtube-transcript-api-importly`) and TikTokApi (`tiktokapi-importly`), and a yt-dlp plugin (`yt-dlp-importly`). See [python/README.md](python/README.md)
 - `n8n/`: moved. The n8n community node (`n8n-nodes-importly`) and its three ready-made workflows now live in [importly-io/n8n-nodes-importly](https://github.com/importly-io/n8n-nodes-importly)
 - `ai-sdk/`: `importly-ai-sdk` on npm, Importly tools for the Vercel AI SDK (`importMedia`, `getTranscript`, `getMetadata`). See [ai-sdk/README.md](ai-sdk/README.md). `cd ai-sdk && npm test` runs the unit tests
 - `js/`: `youtube-transcript-importly` on npm, a drop-in for the youtube-transcript package on servers where it gets blocked (unofficial). See [js/youtube-transcript-importly/README.md](js/youtube-transcript-importly/README.md). `npm test` in that folder runs the unit tests

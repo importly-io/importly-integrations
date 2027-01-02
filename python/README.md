@@ -10,6 +10,7 @@ Turn any video or audio link into files, transcripts and metadata from your Pyth
 | [`pydantic-ai-importly`](pydantic-ai-importly/) | `pip install pydantic-ai-importly` | `ImportlyToolset`, Pydantic AI tools to import media (whole or a clip), get transcripts and metadata |
 | [`youtube-transcript-api-importly`](youtube-transcript-api-importly/) | `pip install youtube-transcript-api-importly` | youtube-transcript-api's `fetch()` and `list()`, for servers where it gets blocked (unofficial) |
 | [`tiktokapi-importly`](tiktokapi-importly/) | `pip install tiktokapi-importly` | TikTokApi's `video.info()`, `video.bytes()` and `user.videos()`, for servers where it gets blocked (unofficial) |
+| [`yt-dlp-importly`](yt-dlp-importly/) | `pip install yt-dlp-importly` | yt-dlp plugin: when YouTube refuses your server, the same video comes through Importly (unofficial) |
 
 ```python
 from importly import Importly
@@ -34,7 +35,7 @@ The other packages depend on `importly` from PyPI; `test.sh` installs the local 
 Each package is published on its own by `.github/workflows/publish-python.yml`, using PyPI trusted publishing (no token).
 
 1. Bump `version` in the package's `pyproject.toml` (and `importly/src/importly/_version.py` for the SDK), commit, push.
-2. Tag and push: `git tag python-importly-v0.1.0 && git push origin python-importly-v0.1.0` (or `python-langchain-importly-v…`, `python-llama-index-readers-importly-v…`, `python-pydantic-ai-importly-v…`, `python-youtube-transcript-api-importly-v…`, `python-tiktokapi-importly-v…`). The tag's version must match `pyproject.toml`.
+2. Tag and push: `git tag python-importly-v0.1.0 && git push origin python-importly-v0.1.0` (or `python-langchain-importly-v…`, `python-llama-index-readers-importly-v…`, `python-pydantic-ai-importly-v…`, `python-youtube-transcript-api-importly-v…`, `python-tiktokapi-importly-v…`, `python-yt-dlp-importly-v…`). The tag's version must match `pyproject.toml`.
 3. The workflow runs the tests, builds that one package and publishes it.
 
 Publish `importly` before the other packages, since they depend on it. You can also run the workflow by hand from the Actions tab and pick a package.
