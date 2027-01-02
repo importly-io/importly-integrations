@@ -2,7 +2,6 @@ import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import packageJson from '../package.json' with { type: 'json' };
 import { VERSION } from '../src/client.js';
-import { WAIT_SUPPORT } from '../src/endpoints.js';
 import {
 	APIConnectionError,
 	APIError,
@@ -23,7 +22,7 @@ import {
 const URL_ = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
 const JOB = '95be812f-4a2c-410a-9fcb-3ca5b445cc44';
 
-type Reply = { status?: number; body?: unknown; headers?: Record<string, string> } | Error | 'hang';
+type Reply = { heldMs?: number; status?: number; body?: unknown; headers?: Record<string, string> } | Error | 'hang';
 type Call = { at: number; method: string; path: string; headers: Headers; body: any; signal: AbortSignal };
 let calls: Call[];
 
@@ -45,6 +44,7 @@ const api = (...replies: Reply[]) => {
 			return new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)));
 		}
 		if (reply instanceof Error) throw reply;
+		if (reply.heldMs) await new Promise((resolve) => setTimeout(resolve, reply.heldMs));
 		const payload = typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body);
 		return new Response(payload, { status: reply.status ?? 200, headers: reply.headers });
 	};
@@ -77,8 +77,6 @@ beforeEach(() => {
 	importly = new Importly();
 });
 afterEach(() => {
-	WAIT_SUPPORT.submit = ['transcribe'];
-	WAIT_SUPPORT.status = [];
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
@@ -98,10 +96,10 @@ describe('one call, finished result', () => {
 		expect(calls[0].headers.get('user-agent')).toBe(`importly-sdk/${packageJson.version}`);
 	});
 
-	it('polls a transcript that outlives the wait', async () => {
+	it('checks again on a transcript that outlives the wait', async () => {
 		api(running, running, transcribed);
 		expect((await settle(importly.transcribe(URL_))).text).toBe('All right');
-		expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(['POST /transcribe', `GET /transcribe/status?id=${JOB}`, `GET /transcribe/status?id=${JOB}`]);
+		expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(['POST /transcribe', `GET /transcribe/status?id=${JOB}&wait=30`, `GET /transcribe/status?id=${JOB}&wait=30`]);
 	});
 
 	it.each([
@@ -110,12 +108,12 @@ describe('one call, finished result', () => {
 		['metadata', '/metadata', () => importly.metadata(URL_), {}],
 		['basicMetadata', '/metadata/basic', () => importly.basicMetadata(URL_), {}],
 		['collection', '/collection', () => importly.collection(URL_, { limit: 5 }), { limit: 5 }],
-	])('%s submits, then polls, and never sends wait', async (_name, path, call, body) => {
+	])('%s submits, then checks its status, and asks the API to wait each time', async (_name, path, call, body) => {
 		api(queued, running, job({ status: 'completed', result: { title: 'A title' } }));
 		expect(await settle(call() as Promise<unknown>)).toEqual({ title: 'A title', jobId: JOB });
 		expect(calls[0]).toMatchObject({ method: 'POST', path });
-		expect(calls[0].body).toEqual({ url: URL_, ...body });
-		expect(calls.slice(1).map((c) => c.path)).toEqual([`${path}/status?id=${JOB}`, `${path}/status?id=${JOB}`]);
+		expect(calls[0].body).toEqual({ url: URL_, ...body, wait: 30 });
+		expect(calls.slice(1).map((c) => c.path)).toEqual([`${path}/status?id=${JOB}&wait=30`, `${path}/status?id=${JOB}&wait=30`]);
 		expect(calls.slice(1).every((c) => !c.headers.has('idempotency-key'))).toBe(true);
 	});
 
@@ -158,15 +156,12 @@ describe('one call, finished result', () => {
 	});
 });
 
-describe('wait, where the API takes it', () => {
-	it('can be switched on for every request', async () => {
-		WAIT_SUPPORT.submit = ['transcribe', 'import'];
-		WAIT_SUPPORT.status = ['import'];
-		api(running, running, imported);
+describe('wait', () => {
+	it('checks again a second after a request the API held, however long the job takes', async () => {
+		const held = { ...(running as object), heldMs: 30_000 } as Reply;
+		api(held, held, held, held, held, imported);
 		await settle(importly.import(URL_));
-		expect(calls[0].body.wait).toBe(30);
-		expect(calls[1].path).toBe(`/import/status?id=${JOB}&wait=30`);
-		expect(calls).toHaveLength(3);
+		expect(calls.slice(1).map((call, index) => call.at - calls[index].at)).toEqual(Array(5).fill(31_000));
 	});
 
 	it('is shorter than the caller’s own timeout, and left out when that’s very short', async () => {
@@ -407,7 +402,7 @@ describe('collection', () => {
 		})());
 		expect(sizes).toEqual([2, 1]);
 		const submits = calls.filter((call) => call.method === 'POST');
-		expect(submits.map((call) => call.body)).toEqual([{ url: URL_, limit: 2 }, { url: URL_, limit: 2, cursor: 'next' }]);
+		expect(submits.map((call) => call.body)).toEqual([{ url: URL_, limit: 2, wait: 30 }, { url: URL_, limit: 2, cursor: 'next', wait: 30 }]);
 		expect(submits[0].headers.get('idempotency-key')).not.toBe(submits[1].headers.get('idempotency-key'));
 	});
 
@@ -426,7 +421,7 @@ describe('collection', () => {
 		const list = importly.collection(URL_, { cursor: 'here' });
 		expect((await settle(list)).items).toHaveLength(2);
 		expect((await settle(list)).nextCursor).toBe('next');
-		expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([{ url: URL_, cursor: 'here' }]);
+		expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([{ url: URL_, cursor: 'here', wait: 30 }]);
 	});
 });
 

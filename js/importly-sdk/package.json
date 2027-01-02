@@ -1,6 +1,6 @@
 {
   "name": "importly-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Official JavaScript and TypeScript client for the Importly API: turn any video or audio link into files, clips, transcripts and metadata.",
   "keywords": [
     "importly",

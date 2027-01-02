@@ -1,4 +1,4 @@
-import { PATHS, WAIT_SUPPORT } from './endpoints.js';
+import { PATHS } from './endpoints.js';
 import {
 	APIConnectionError,
 	APIError,
@@ -31,7 +31,7 @@ import type {
 	WaitOptions,
 } from './types.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 const DEFAULT_BASE_URL = 'https://api.importly.io';
 const KEY_URL =
 	'https://www.importly.io/login?mode=signup&utm_source=npm&utm_medium=error&utm_campaign=importly-sdk';
@@ -195,8 +195,7 @@ export class Importly {
 		options: JobOptions[T] & RequestOptions,
 	): Promise<JobResults[T]> {
 		const limits = this.#limits(options);
-		const waitSeconds = WAIT_SUPPORT.submit.includes(type) ? waitSecondsWithin(limits) : 0;
-		const job = await this.#submit(type, url, options, limits, waitSeconds);
+		const job = await this.#submit(type, url, options, limits, waitSecondsWithin(limits));
 		return this.#finish(type, String(job.jobId), limits, job);
 	}
 
@@ -233,12 +232,15 @@ export class Importly {
 				throw waitTimedOut(type, jobId);
 			}
 
-			const waitSeconds = WAIT_SUPPORT.status.includes(type) ? waitSecondsWithin(limits) : 0;
+			const waitSeconds = waitSecondsWithin(limits);
+			const askedAt = Date.now();
 			try {
 				const response = await this.#request({ ...statusRequest(type, jobId, waitSeconds), isPoll: true }, limits);
 				job = response.data;
 				const checksLeft = Number(response.headers.get('x-ratelimit-remaining') ?? Infinity);
-				pollMs = checksLeft < FEW_CHECKS_LEFT ? MAX_POLL_MS : Math.min(pollMs * 1.5, MAX_POLL_MS);
+				// Slow down only when the API answers at once: a request it held is already a slow check
+				const wasHeld = Date.now() - askedAt >= MAX_POLL_MS;
+				pollMs = checksLeft < FEW_CHECKS_LEFT ? MAX_POLL_MS : wasHeld ? FIRST_POLL_MS : Math.min(pollMs * 1.5, MAX_POLL_MS);
 			} catch (error) {
 				if (!(error instanceof ImportlyError)) throw error;
 				if (timeLeft(limits) > 0) throw withJobId(error, jobId);
