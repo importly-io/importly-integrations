@@ -76,7 +76,7 @@ You pay per result, with your Apify account:
 | Transcript with speech-to-text | $0.0125 per started minute |
 | Price check, when a link would cost more than your limit | $0.004 |
 
-Links that fail are free.
+Other links that fail are free.
 
 Set a **maximum charge** for the run in Apify and the Actor stays within it: it never starts a link the rest of your limit can't pay for.
 
