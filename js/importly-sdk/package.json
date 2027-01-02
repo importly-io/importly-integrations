@@ -1,0 +1,74 @@
+{
+  "name": "importly-sdk",
+  "version": "0.1.0",
+  "description": "Official JavaScript and TypeScript client for the Importly API: turn any video or audio link into files, clips, transcripts and metadata.",
+  "keywords": [
+    "importly",
+    "video-api",
+    "transcript",
+    "transcription",
+    "speech-to-text",
+    "video-download",
+    "video-clipping",
+    "youtube",
+    "tiktok",
+    "instagram",
+    "podcast",
+    "metadata",
+    "sdk",
+    "typescript"
+  ],
+  "homepage": "https://www.importly.io/docs/integrations/javascript-sdk?utm_source=npm&utm_medium=package&utm_campaign=importly-sdk",
+  "bugs": {
+    "url": "https://github.com/importly-io/importly-integrations/issues",
+    "email": "support@importly.io"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/importly-io/importly-integrations.git",
+    "directory": "js/importly-sdk"
+  },
+  "license": "MIT",
+  "author": "Importly <support@importly.io>",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json --outDir dist/esm && tsc -p tsconfig.cjs.json && echo '{\"type\":\"commonjs\"}' > dist/cjs/package.json",
+    "test": "tsc -p tsconfig.test.json && vitest run",
+    "test:live": "IMPORTLY_LIVE_TESTS=1 vitest run test/live.test.ts",
+    "test:package": "./scripts/check-package.sh",
+    "prepublishOnly": "npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
